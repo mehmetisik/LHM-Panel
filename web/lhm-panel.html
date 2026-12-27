@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LHM Panel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%231f6fd1%27/%3E%3Cpolyline points=%2710,38 22,38 28,22 36,46 42,30 54,30%27 fill=%27none%27 stroke=%27white%27 stroke-width=%276%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0f1216;--card:#171b21;--line:#262c35;--text:#e6e9ee;--mute:#8a93a1;--acc:#4fa3ff;--hot:#ff6b5b;--warm:#ffb547;--ok:#4cd486;--hover:#1e242c}
+:root[data-theme="light"]{--bg:#f4f6f9;--card:#fff;--line:#dde2ea;--text:#1a1f27;--mute:#6b7482;--acc:#1f6fd1;--hot:#d63b2b;--warm:#c27a00;--ok:#1d9a55;--hover:#eef2f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:600}
+.sp{flex:1}.mute{color:var(--mute)}
+button,input[type=text],input[type=number]{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{border-color:var(--acc);color:var(--acc)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block;flex:none}.dot.on{background:var(--ok)}.dot.err{background:var(--hot)}.dot.part{background:var(--warm)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button.on{background:var(--acc);color:#fff}
+
+/* connect */
+#connect{max-width:520px;margin:60px auto;padding:0 16px}
+#connect .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+#connect h2{margin:0 0 6px;font-size:18px}
+#connect .f{display:flex;gap:8px;margin-top:10px;align-items:center}#connect .f input{flex:1}
+#connect .f .st{width:18px;text-align:center;flex:none}
+.srcs{margin-top:8px}.acts{display:flex;gap:8px;margin-top:14px}
+.pc{font-size:.82em;color:var(--acc);font-weight:600;margin-bottom:2px;letter-spacing:.02em}
+.tag{font-size:12px;color:var(--mute);font-weight:400}
+#status div{padding:2px 0}
+#bar{padding:4px 9px;line-height:1;font-size:15px;color:var(--mute)}#bar.on{color:var(--acc);border-color:var(--acc)}
+header.min #rst,header.min #modes,header.min #lay,header.min #aln,header.min #fs,header.min #theme,header.min #disc,header.min #mmBtn,header.min #brBtn,header.min #gdBtn,header.min #dsBtn{display:none!important}
+#fsv{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.err{color:var(--hot);margin-top:10px;white-space:pre-line}
+.hint{font-size:13px;color:var(--mute);margin-top:14px;line-height:1.55}
+
+/* panel */
+#panel{--scale:1;font-size:calc(14px * var(--scale));padding:16px;display:flex;flex-wrap:wrap;gap:1em;align-items:flex-start;justify-content:flex-start}
+#panel.stack{flex-direction:column;flex-wrap:nowrap}
+#panel .card{width:24em;max-width:100%;position:relative}
+#panel.stack .card{width:min(48.5em,100%)}
+.card.sized{overflow:auto}
+.rz{position:absolute;right:0;bottom:0;width:1.4em;height:1.4em;cursor:nwse-resize;touch-action:none;opacity:.55;background:linear-gradient(135deg,transparent 52%,var(--mute) 52% 60%,transparent 60% 72%,var(--mute) 72% 80%,transparent 80%);border-radius:0 0 12px 0}
+.rz:hover{opacity:1}
+#panel.a-center{justify-content:center}#panel.a-right{justify-content:flex-end}
+#panel.stack.a-center{align-items:center;justify-content:flex-start}#panel.stack.a-right{align-items:flex-end;justify-content:flex-start}
+
+.card{cursor:grab;transition:border-color .15s}.card.drag{opacity:.35}.card.over{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.card h2{display:flex;align-items:center;gap:6px}.card h2 .grip{color:var(--mute);font-size:.87em;margin-left:auto;letter-spacing:-2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.85em 1em}
+.card h2{font-size:1.07em;margin:0 0 .4em}
+.grp{color:var(--mute);font-size:.82em;text-transform:uppercase;letter-spacing:.05em;margin:.9em 0 .25em}
+.row{display:grid;grid-template-columns:1fr auto;gap:.6em;padding:.2em 0;border-bottom:1px dashed var(--line)}.row:last-child{border:0}
+.v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.mm{color:var(--mute);font-size:.86em;margin-left:.45em;font-weight:400}
+.hot{color:var(--hot)}.warm{color:var(--warm)}
+#status{padding:0 16px;color:var(--hot)}
+
+/* editor */
+#editor{padding:16px;max-width:1100px;margin:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.tree{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;overflow-x:auto}
+.n{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:6px;min-width:520px}.n:hover{background:var(--hover)}
+.n .name{min-width:140px}
+.n input[type=text]{padding:3px 8px;width:190px;font-size:13px}
+.n .val{color:var(--mute);font-variant-numeric:tabular-nums;margin-left:auto;font-size:13px;white-space:nowrap}
+.n.off .name{text-decoration:line-through;color:var(--mute)}
+.tw{cursor:pointer;width:16px;color:var(--mute);user-select:none;text-align:center;flex:none}
+.kids{margin-left:22px;border-left:1px solid var(--line);padding-left:4px}
+.lvl1>.n .name,.lvl2>.n .name{font-weight:600}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--mute)}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--warm)}
+.hide{display:none!important}
+#panel.simple{display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:flex-start}
+.sl{width:min(40em,100%);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5em .6em}
+.pre{color:var(--mute);font-size:.86em}
+body.simple #lay{display:none!important}
+#editor.ord .bar:not(.vbar),#editor.ord #tree,#editor.ord #treeNote{display:none}
+#editor:not(.ord) #orderBox{display:none}
+.oi{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;border:1px solid transparent}
+.oi:hover{background:var(--hover)}.oi.od{opacity:.4}.oi .og{cursor:grab;color:var(--mute);letter-spacing:-2px;user-select:none}
+.oi .on{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oi .ov{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.oi .ob{padding:2px 8px;font-size:12px;border-radius:6px}
+#panel.free{position:relative;display:block}
+#panel.free .card{position:absolute;cursor:move;user-select:none;touch-action:pan-x pan-y}
+#panel.free .card h2,#panel.free .card .pc{touch-action:none}
+#panel.free .card.moving{z-index:20;box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:.94}
+.gl{position:absolute;pointer-events:none;z-index:30;background:#ff3d9a}
+.gl.v{width:1px;top:0;bottom:0}.gl.h{height:1px;left:0;right:0}
+body:not(.free) #gdBtn{display:none!important}
+body.free #aln{display:none!important}
+.row{position:relative;padding-left:.35em!important;padding-right:.35em!important}
+.row>span{position:relative;z-index:1}
+.row.hb::before{content:'';position:absolute;grid-column:1/-1;grid-row:1;left:0;top:1px;bottom:1px;width:var(--p);background:var(--bc);opacity:calc(var(--bo,30) / 100);border-radius:5px;z-index:0}
+input[type=color]{width:38px;height:30px;padding:2px;border-radius:8px;cursor:pointer}
+input[type=range]{vertical-align:middle;width:90px}
+.tbtn{padding:2px 8px;font-size:12px;border-radius:6px;white-space:nowrap}.tbtn:disabled{opacity:.5;cursor:default}
+#txtModal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#txtModal .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(640px,100%);display:flex;flex-direction:column;gap:10px}
+#txtModal h3{margin:0;font-size:16px}
+#txtArea{width:100%;height:240px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Consolas,monospace;resize:vertical}
+#txtModal .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (max-width:600px){header{padding:10px 12px}#panel,#editor{padding:12px}body:not(.free) #panel .card{width:100%!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="dot" id="dot"></span>
+  <h1 id="title">LHM Panel</h1>
+  <button id="bar" class="hide" title="Butonları gizle / göster (H)">☰</button>
+  <span class="mute" id="ts"></span>
+  <span class="sp"></span>
+  <div class="seg hide" id="modes">
+    <button id="mPanel" class="on">Panel</button>
+    <button id="mEdit">Düzenle</button>
+  </div>
+  <div class="seg hide" id="lay" title="Kart düzeni">
+    <button id="lGrid">▦ Yan yana</button>
+    <button id="lStack">☰ Alt alta</button>
+    <button id="lFree" title="Kartları istediğin yere sürükle">✥ Serbest</button>
+  </div>
+  <div class="seg hide" id="aln" title="Hizalama">
+    <button data-a="left" title="Sola yasla">⇤ Sol</button>
+    <button data-a="center" title="Ortala">↔ Orta</button>
+    <button data-a="right" title="Sağa yasla">Sağ ⇥</button>
+  </div>
+  <div class="seg hide" id="fs" title="Yazı boyutu">
+    <button id="fsDown" title="Yazıları küçült">A−</button>
+    <button id="fsv" title="Varsayılana dön">100%</button>
+    <button id="fsUp" title="Yazıları büyüt">A+</button>
+  </div>
+  <button id="dsBtn" class="hide" title="Tasarımı değiştir: Kart / Basit liste (T)">Tasarım</button>
+  <button id="gdBtn" class="hide" title="Hizalama kılavuz çizgileri ve yapışma (G)">Kılavuz</button>
+  <button id="brBtn" class="hide" title="Değer çubuklarını göster / gizle (B)">Çubuk</button>
+  <button id="mmBtn" class="hide" title="Min / Max değerlerini göster / gizle (M)">Min/Max</button>
+  <button id="theme" title="Açık / koyu tema">Tema</button>
+  <button id="disc" class="hide" title="Bilgisayarlar / adresler">⚙ Bilgisayarlar</button>
+  <button id="rst" class="hide" title="Tüm ayarları sıfırla (bilgisayar adresleri korunur)">↺ Sıfırla</button>
+</header>
+
+<!-- BAĞLANTI -->
+<section id="connect">
+  <div class="box">
+    <h2>LibreHardwareMonitor'a bağlan</h2>
+    <div class="mute">İzlemek istediğin her bilgisayar için LHM adresini yaz.</div>
+    <div class="srcs" id="srcs"></div>
+    <div class="acts">
+      <button id="addSrc">+ Bilgisayar ekle</button>
+      <span class="sp"></span>
+      <button class="pri" id="go">Bağlan</button>
+    </div>
+    <div class="err" id="cerr"></div>
+    <div class="hint">
+      LHM'de <b>Options → Remote Web Server → Run</b> açık olmalı.<br>
+      <span id="hintFile">Bu dosyayı bilgisayarına indirip çift tıklayarak aç. </span>Ayarların bu cihazda saklanır.
+    </div>
+  </div>
+</section>
+
+<div id="status"></div>
+<div id="txtModal" class="hide">
+  <div class="box">
+    <h3>Ayarları metin olarak aktar</h3>
+    <div class="mute" style="font-size:13px">Başka bir cihaza taşımak için bu metni kopyala ve oradaki kutuya yapıştırıp <b>Yükle</b>'ye bas.</div>
+    <textarea id="txtArea" spellcheck="false"></textarea>
+    <div class="row2">
+      <button id="txtCopy">Kopyala</button>
+      <button class="pri" id="txtLoad">Yükle</button>
+      <span class="msg" id="txtMsg"></span>
+      <span class="sp"></span>
+      <button id="txtClose">Kapat</button>
+    </div>
+  </div>
+</div>
+<main id="panel" class="hide"></main>
+
+<!-- DÜZENLEME -->
+<section id="editor" class="hide">
+  <div class="bar vbar">
+    <div class="seg"><button id="vTree" class="on">Gizle / Adlandır</button><button id="vOrder">Basit tasarım sırası</button></div>
+  </div>
+  <div class="bar">
+    <input type="text" id="ptitle" placeholder="Panel başlığı" style="width:200px">
+    <input type="text" id="q" placeholder="Ara (örn. Load, Fan, Core #)…" style="flex:1;min-width:170px">
+    <button id="showM">Bulunanları göster</button>
+    <button id="hideM">Bulunanları gizle</button>
+    <button id="posReset" title="Serbest düzende kartların konumlarını sıfırla">Konumları sıfırla</button>
+    <button id="rzReset" title="Elle ayarlanan tüm kart boyutlarını sıfırla">Kart boyutlarını sıfırla</button>
+  </div>
+  <div class="bar">
+    <label class="chk"><input type="checkbox" id="hideEmpty"> Boş grupları gizle</label>
+    <label class="chk"><input type="checkbox" id="showMinMax"> Min/Max göster</label>
+    <label class="chk"><input type="checkbox" id="showBars"> Değer çubuğu</label>
+    <input type="color" id="barColor" title="Çubuk rengi">
+    <label class="chk" title="Çubuğun saydamlığı">Yoğunluk <input type="range" id="barOp" min="8" max="80" step="1"></label>
+    <label class="chk" title="Değer arttıkça çubuk yeşilden kırmızıya döner (seçtiğin rengin yerine geçer)"><input type="checkbox" id="barHeat"> Isıya göre renk</label>
+    <label class="chk" title="Panelde Temperatures, Load, Powers, Data gibi grup başlık yazılarını gizler; sensörler görünmeye devam eder"><input type="checkbox" id="hideGrpAll"> Grup başlıklarını gizle</label>
+    <label class="chk" title="İşareti kaldırılan satırlar ve içi tamamen gizli gruplar bu listeden kalkar; daha geniş alan kalır"><input type="checkbox" id="editHide"> Gizlenenleri listeden çıkar (<span id="hidCnt">0</span>)</label>
+    <label class="chk">Yenileme <input type="number" id="interval" min="1" max="60" style="width:64px;padding:4px 8px"> sn</label>
+    <span class="sp"></span>
+    <button id="exp">Ayarları dışa aktar</button>
+    <button id="imp">İçe aktar</button>
+    <button id="txt" title="Ayarları metin olarak kopyala / yapıştır (telefona aktarmak için)">Metin olarak</button>
+    <input type="file" id="impFile" accept=".json,application/json" class="hide">
+    <span class="msg" id="msg"></span>
+  </div>
+  <div class="tree" id="tree"></div>
+  <div id="orderBox">
+    <div class="bar">
+      <label class="chk"><input type="checkbox" id="simpleHw"> Donanım adını göster</label>
+      <button id="ordReset">Sıralamayı sıfırla</button>
+      <span class="msg" id="ordMsg"></span>
+    </div>
+    <div class="tree" id="orderList"></div>
+    <p class="mute" style="font-size:13px">Satırları ▲ ▼ ile ya da ⋮⋮ tutamağından sürükleyerek sırala. Bu sıra panelde <b>Tasarım → Basit</b> görünümünde kullanılır. Gizlediğin sensörler burada görünmez.</p>
+  </div>
+  <p id="treeNote" class="mute" style="font-size:13px">İşareti kaldırılan satırlar panelde gizlenir. Kutuya yazdığın ad, paneldeki adın yerine geçer. Değişiklikler otomatik kaydedilir.</p>
+</section>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- ayarlar (localStorage, hata olursa bellekte) ---------- */
+const KEY = 'lhm-panel-v1';
+const DEF = {sources:[], hidden:[], renames:{}, hideEmptyGroups:true, showMinMax:true, interval:2, title:'Sistem Durumu', theme:'', layout:'grid', align:'left', scale:1, hideBar:false, editHideOff:false, showBars:true, design:'cards', simpleOrder:[], simpleHw:true, pos:{}, guides:true, barColor:'#4fa3ff', barOpacity:30, barHeat:false, hideGrpAll:false, hideTitles:[], sizes:{}, order:[]};
+let cfg = {...DEF};
+try { cfg = {...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch(e) {}
+const newId = () => Math.random().toString(36).slice(2, 7);
+
+// Eski tek-adresli sürümden geçiş: mevcut ayarlar ilk bilgisayara ait olur
+function migrate(c) {
+  if (c.addr && !(c.sources && c.sources.length)) {
+    const id = '1', px = k => id + '|' + k;
+    c.sources = [{id, addr: c.addr}];
+    c.hidden = (c.hidden || []).map(px);
+    c.order = (c.order || []).map(px);
+    c.renames = Object.fromEntries(Object.entries(c.renames || {}).map(([k, v]) => [px(k), v]));
+  }
+  c.sizes = c.sizes || {}; c.hideTitles = c.hideTitles || []; c.pos = c.pos || {}; c.simpleOrder = c.simpleOrder || [];
+  delete c.addr; c.sources = c.sources || []; c.order = c.order || []; c.renames = c.renames || {}; c.hidden = c.hidden || [];
+  return c;
+}
+cfg = migrate(cfg);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch(e) {} };
+save();
+let hidden = new Set(cfg.hidden);
+
+/* ---------- tema ---------- */
+const applyTheme = () => { cfg.theme ? document.documentElement.dataset.theme = cfg.theme : delete document.documentElement.dataset.theme; };
+if (!cfg.theme && matchMedia('(prefers-color-scheme: light)').matches) cfg.theme = 'light';
+applyTheme();
+$('#theme').onclick = () => { cfg.theme = cfg.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); };
+
+/* ---------- veri ---------- */
+let raw = null, timer = null, mode = 'panel', errors = {};
+const baseUrl = a => { a = a.trim().replace(/\/+$/, '').replace(/\/data\.json$/i, ''); if (!/^https?:\/\//i.test(a)) a = 'http://' + a; return a; };
+
+// Anahtarlar bilgisayar kimliğiyle başlar: iki bilgisayarda aynı işlemci olsa da karışmaz
+const keyOf = (n, pk, px) => (n.SensorId || n.HardwareId) ? px + (n.SensorId || n.HardwareId) : (pk + '/' + (n.Text || ''));
+function annotate(n, pk, px) { n._k = keyOf(n, pk, px); (n.Children || []).forEach(c => annotate(c, n._k, px)); return n; }
+
+function filtered(root) {
+  const walk = (n, depth) => {
+    if (hidden.has(n._k)) return null;
+    const o = {...n, Text: (cfg.renames[n._k] || '').trim() || n.Text};
+    const kin = n.Children || [];
+    o.Children = kin.map(c => walk(c, depth + 1)).filter(Boolean);
+    if (kin.length && !o.Children.length && cfg.hideEmptyGroups && depth > 0) return null;
+    return o;
+  };
+  return walk(root, 0);
+}
+
+async function fetchOne(src) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(baseUrl(src.addr) + '/data.json', {cache: 'no-store', signal: ctl.signal});
+    if (!r.ok) throw new Error('LHM ' + r.status + ' döndürdü' + (r.status === 401 ? ' (LHM\'de kimlik doğrulama açık; kapatman gerekiyor)' : ''));
+    const d = await r.json();
+    const px = src.id + '|';
+    return (d.Children || []).map(m => { annotate(m, px, px); m._src = src.id; m._addr = src.addr; return m; });
+  } finally { clearTimeout(t); }
+}
+
+// Tüm bilgisayarları aynı anda çeker; biri kapalıysa diğerleri gösterilmeye devam eder
+async function fetchAll() {
+  const res = await Promise.allSettled(cfg.sources.map(fetchOne));
+  const machines = []; errors = {};
+  res.forEach((r, i) => { const s = cfg.sources[i]; r.status === 'fulfilled' ? machines.push(...r.value) : errors[s.id] = explain(r.reason); });
+  return {Text: 'Sensor', _k: 'root', Children: machines};
+}
+
+function explain(e) {
+  if (e && e.name === 'AbortError') return 'Zaman aşımı: LHM yanıt vermedi.';
+  const tech = e ? ` [${e.name}: ${e.message}]` : '';
+  if (e instanceof TypeError) return 'Ulaşılamadı. Adres/port doğru mu, LHM\'de Remote Web Server açık mı, bilgisayar açık mı?' + tech;
+  return e ? e.message + tech : 'Bilinmeyen hata';
+}
+
+/* ---------- panel ---------- */
+const tempCls = t => { const m = String(t).match(/^(-?[\d.,]+)\s*°C/); if (!m) return ''; const v = parseFloat(m[1].replace(',', '.')); return v >= 85 ? 'hot' : v >= 70 ? 'warm' : ''; };
+const isLeaf = n => !(n.Children && n.Children.length);
+function barRatio(s) {
+  const m = String(s.Value).match(/^\s*(-?[\d.,]+)\s*(.*)$/); if (!m) return null;
+  const v = parseFloat(m[1].replace(',', '.')), u = m[2].trim(); if (isNaN(v)) return null;
+  if (u === 'V' || u === 'A') return null;
+  let r;
+  if (u.startsWith('%') || u.startsWith('°C')) r = v / 100;
+  else { const mx = String(s.Max || '').match(/^\s*(-?[\d.,]+)/); const M = mx ? parseFloat(mx[1].replace(',', '.')) : NaN; if (!(M > 0)) return null; r = v / M; }
+  return Math.max(0, Math.min(1, r));
+}
+const row = (s, pre = '') => {
+  const r = cfg.showBars ? barRatio(s) : null;
+  const st = r == null ? '' : ` style="--p:${(r * 100).toFixed(1)}%${cfg.barHeat ? `;--bc:hsl(${Math.round(120 * (1 - r))},75%,48%)` : ''}"`;
+  return `<div class="row${r == null ? '' : ' hb'}"${st}><span>${pre ? `<span class="pre">${esc(pre)} · </span>` : ''}${esc(s.Text)}</span><span class="v ${tempCls(s.Value)}">${esc(s.Value)}${cfg.showMinMax && s.Min && s.Max ? `<span class="mm">${esc(s.Min)} / ${esc(s.Max)}</span>` : ''}</span></div>`;
+};
+function simpleItems(root) {
+  const items = [], multi = cfg.sources.length > 1;
+  (root.Children || []).forEach(m => {
+    const visit = (n, hw) => (n.Children || []).forEach(c => {
+      if (c.HardwareId) visit(c, c.Text);
+      else if (isLeaf(c) && c.Value) items.push({k: c._k, s: c, pre: !cfg.simpleHw ? '' : [multi ? m.Text : '', hw].filter(Boolean).join(' / ')});
+      else if (!isLeaf(c)) visit(c, hw);
+    });
+    visit(m, '');
+  });
+  const ix = k => { const i = cfg.simpleOrder.indexOf(k); return i < 0 ? 1e9 : i; };
+  return items.map((it, n) => ({...it, n})).sort((a, b) => ix(a.k) - ix(b.k) || a.n - b.n);
+}
+const renderSimple = root => { const it = simpleItems(root); return it.length ? `<div class="sl">${it.map(x => row(x.s, x.pre)).join('')}</div>` : '<p class="mute">Gösterilecek veri yok.</p>'; };
+function applyBars() {
+  const P = $('#panel'); P.style.setProperty('--bc', cfg.barColor || '#4fa3ff'); P.style.setProperty('--bo', cfg.barOpacity ?? 30);
+  $('#brBtn').classList.toggle('on', !!cfg.showBars);
+  $('#showBars').checked = !!cfg.showBars; $('#barHeat').checked = !!cfg.barHeat;
+  $('#barColor').value = cfg.barColor || '#4fa3ff'; $('#barOp').value = cfg.barOpacity ?? 30;
+  $('#barColor').disabled = $('#barOp').disabled = !cfg.showBars; $('#barColor').style.opacity = cfg.barHeat ? .4 : 1;
+}
+function setBars(patch) { Object.assign(cfg, patch); save(); applyBars(); if (mode === 'panel') renderPanel(); }
+
+
+function renderPanel() {
+  if (!raw) return;
+  const root = filtered(raw); let html = '';
+  if (cfg.design === 'simple') { $('#panel').style.minHeight = ''; $('#panel').innerHTML = renderSimple(root); return; }
+  const multi = cfg.sources.length > 1, free = cfg.layout === 'free';
+  const hwList = [];
+  // Bilgisayar -> Donanım (alt donanımlar da kart olur)
+  (root.Children || []).forEach(machine => {
+    const collect = n => (n.Children || []).forEach(c => { if (c.HardwareId) hwList.push({n: c, pc: machine.Text}); else if (!c.SensorId && !c.Children.some(isLeaf)) collect(c); });
+    collect(machine);
+  });
+  const ord = k => { const i = cfg.order.indexOf(k); return i < 0 ? 1e6 : i; };
+  const cards = [];
+  for (let i = 0; i < hwList.length; i++) {
+    const {n: hw, pc} = hwList[i];
+    let body = '';
+    const walk = n => n.Children.forEach(g => {
+      if (g.HardwareId) { hwList.push({n: g, pc}); return; }   // alt donanım: ayrı kart
+      if (isLeaf(g)) { if (g.SensorId) body += row(g); return; }
+      if (!cfg.hideGrpAll && !cfg.hideTitles.includes(g._k)) body += `<div class="grp">${esc(g.Text)}</div>`;
+      walk(g);
+    });
+    walk(hw);
+    const sz = cfg.sizes[hw._k], ps = cfg.pos[hw._k];
+    const stl = [sz ? `width:${sz.w}em` : '', sz && sz.h ? `height:${sz.h}em` : '', free && ps ? `left:${ps.x}em;top:${ps.y}em` : ''].filter(Boolean).join(';');
+    if (body) cards.push({k: hw._k, h: `<div class="card${sz ? ' sized' : ''}" draggable="${free ? 'false' : 'true'}" data-k="${esc(hw._k)}"${stl ? ` style="${stl}"` : ''}>${multi ? `<div class="pc">${esc(pc)}</div>` : ''}<h2>${esc(hw.Text)}<span class="grip" title="Sürükleyerek taşı">⋮⋮</span></h2>${body}<div class="rz" title="Boyutlandır (çift tık: sıfırla)"></div></div>`});
+  }
+  cards.map((c, i) => ({...c, i})).sort((a, b) => ord(a.k) - ord(b.k) || a.i - b.i).forEach(c => html += c.h);
+  $('#panel').innerHTML = html || '<p class="mute">Gösterilecek veri yok.</p>';
+  if (free) layoutFree(); else $('#panel').style.minHeight = '';
+}
+
+/* ---------- kart düzeni + sürükle bırak ---------- */
+let dragging = null, resizing = false, moving = false;
+{
+  const pn = document.getElementById('panel');
+  const em = () => 14 * (+cfg.scale || 1);
+  pn.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.rz'); if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    const c = h.closest('.card'), k = c.dataset.k, r = c.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    resizing = true; c.draggable = false; c.classList.add('sized'); h.setPointerCapture(e.pointerId);
+    const mv = ev => {
+      const w = Math.min(90, Math.max(12, (r.width + ev.clientX - x0) / em()));
+      const ht = Math.min(120, Math.max(6, (r.height + ev.clientY - y0) / em()));
+      c.style.width = w.toFixed(1) + 'em'; c.style.height = ht.toFixed(1) + 'em';
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      c.draggable = true; resizing = false;
+      cfg.sizes[k] = {w: parseFloat(c.style.width), h: parseFloat(c.style.height)}; save(); if (cfg.layout === 'free') fitPanel();
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  pn.addEventListener('dblclick', e => { if (!e.target.closest('.rz')) return; delete cfg.sizes[e.target.closest('.card').dataset.k]; save(); renderPanel(); });
+}
+function applyLayout() {
+  const sim = cfg.design === 'simple', lay = cfg.layout || 'grid';
+  $('#panel').classList.toggle('simple', sim); document.body.classList.toggle('simple', sim);
+  $('#panel').classList.toggle('stack', !sim && lay === 'stack');
+  $('#dsBtn').textContent = 'Tasarım: ' + (sim ? 'Basit' : 'Kart'); $('#dsBtn').classList.toggle('on', sim);
+  $('#panel').classList.toggle('free', !sim && lay === 'free'); document.body.classList.toggle('free', !sim && lay === 'free');
+  $('#lGrid').classList.toggle('on', lay === 'grid'); $('#lStack').classList.toggle('on', lay === 'stack'); $('#lFree').classList.toggle('on', lay === 'free');
+  $('#gdBtn').classList.toggle('on', !!cfg.guides); $('#gdBtn').classList.toggle('hide', lay !== 'free' || sim || mode !== 'panel');
+  const a = cfg.align || 'left';
+  $('#panel').classList.toggle('a-center', a === 'center'); $('#panel').classList.toggle('a-right', a === 'right');
+  document.querySelectorAll('#aln button').forEach(b => b.classList.toggle('on', b.dataset.a === a));
+}
+function applyBar() {
+  $('header').classList.toggle('min', !!cfg.hideBar);
+  $('#bar').classList.toggle('on', !!cfg.hideBar);
+  $('#bar').title = cfg.hideBar ? 'Butonları göster (H)' : 'Butonları gizle (H)';
+}
+$('#bar').onclick = () => { cfg.hideBar = !cfg.hideBar; applyBar(); save(); };
+function applyScale() {
+  cfg.scale = Math.round(Math.min(3, Math.max(0.6, +cfg.scale || 1)) * 10) / 10;
+  $('#panel').style.setProperty('--scale', cfg.scale);
+  $('#fsv').textContent = Math.round(cfg.scale * 100) + '%';
+  $('#fsDown').disabled = cfg.scale <= 0.6; $('#fsUp').disabled = cfg.scale >= 3;
+}
+const bump = d => { cfg.scale = (+cfg.scale || 1) + d; applyScale(); save(); };
+$('#fsDown').onclick = () => bump(-0.1);
+$('#fsUp').onclick = () => bump(0.1);
+$('#fsv').onclick = () => { cfg.scale = 1; applyScale(); save(); };
+document.addEventListener('keydown', e => {
+  if (mode !== 'panel' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || $('#panel').classList.contains('hide')) return;
+  if (e.key === 'h' || e.key === 'H') $('#bar').click();
+  else if (e.key === 'm' || e.key === 'M') setMinMax(!cfg.showMinMax);
+  else if (e.key === 't' || e.key === 'T') $('#dsBtn').click();
+  else if ((e.key === 'g' || e.key === 'G') && cfg.layout === 'free' && cfg.design !== 'simple') $('#gdBtn').click();
+  else if (e.key === 'b' || e.key === 'B') setBars({showBars: !cfg.showBars});
+  else if (e.key === '+' || e.key === '=') bump(0.1); else if (e.key === '-') bump(-0.1); else if (e.key === '0') { cfg.scale = 1; applyScale(); save(); }
+});
+document.querySelectorAll('#aln button').forEach(b => b.onclick = () => { cfg.align = b.dataset.a; applyLayout(); save(); });
+$('#lGrid').onclick = () => { cfg.layout = 'grid'; applyLayout(); save(); renderPanel(); };
+$('#lStack').onclick = () => { cfg.layout = 'stack'; applyLayout(); save(); renderPanel(); };
+$('#lFree').onclick = () => { cfg.layout = 'free'; applyLayout(); save(); renderPanel(); };
+$('#dsBtn').onclick = () => { cfg.design = cfg.design === 'simple' ? 'cards' : 'simple'; applyLayout(); save(); renderPanel(); };
+$('#gdBtn').onclick = () => { cfg.guides = !cfg.guides; applyLayout(); save(); };
+$('#posReset').onclick = () => { cfg.pos = {}; save(); flash('Konumlar sıfırlandı ✓'); };
+const P = $('#panel');
+P.addEventListener('dragstart', e => { const c = e.target.closest('.card'); if (!c) return; dragging = c; c.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', c.dataset.k); } catch (_) {} });
+P.addEventListener('dragover', e => {
+  if (!dragging) return; e.preventDefault();
+  const c = e.target.closest('.card'); if (!c || c === dragging) return;
+  P.querySelectorAll('.over').forEach(x => x.classList.remove('over')); c.classList.add('over');
+  const r = c.getBoundingClientRect();
+  const after = cfg.layout === 'stack' ? e.clientY > r.top + r.height / 2 : (e.clientY > r.bottom - 10 || e.clientX > r.left + r.width / 2);
+  P.insertBefore(dragging, after ? c.nextSibling : c);
+});
+P.addEventListener('dragend', () => {
+  if (!dragging) return; dragging.classList.remove('drag'); P.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
+  const now = [...P.querySelectorAll('.card')].map(c => c.dataset.k);
+  cfg.order = [...now, ...cfg.order.filter(k => !now.includes(k))]; save(); dragging = null;
+});
+
+/* ---------- serbest düzen: sürükle + hizalama kılavuzları ---------- */
+const emPx = () => parseFloat(getComputedStyle($('#panel')).fontSize) || 14;
+function fitPanel() {
+  const P = $('#panel'); let b = 0;
+  P.querySelectorAll('.card').forEach(c => { b = Math.max(b, c.offsetTop + c.offsetHeight); });
+  P.style.minHeight = (b + 24) + 'px';
+}
+function layoutFree() {
+  const P = $('#panel'), em = emPx(), gap = em, W = P.clientWidth;
+  let x = 16, y = 16, rowH = 0;
+  P.querySelectorAll('.card').forEach(c => {
+    if (cfg.pos[c.dataset.k]) return;
+    const w = c.offsetWidth, h = c.offsetHeight;
+    if (x + w > W - 16 && x > 16) { x = 16; y += rowH + gap; rowH = 0; }
+    c.style.left = (x / em).toFixed(2) + 'em'; c.style.top = (y / em).toFixed(2) + 'em';
+    x += w + gap; rowH = Math.max(rowH, h);
+  });
+  fitPanel();
+}
+(() => {
+  const P = $('#panel'), SNAP = 6;
+  P.addEventListener('pointerdown', e => {
+    if (cfg.layout !== 'free' || e.button > 0 || e.target.closest('.rz')) return;
+    const c = e.target.closest('.card'); if (!c) return;
+    if (e.pointerType !== 'mouse' && !e.target.closest('h2,.pc')) return;
+    e.preventDefault();
+    const em = emPx(), k = c.dataset.k;
+    // ilk sürüklemede tüm kartların o anki konumunu sabitle
+    P.querySelectorAll('.card').forEach(o => { if (!cfg.pos[o.dataset.k]) cfg.pos[o.dataset.k] = {x: +(o.offsetLeft / em).toFixed(2), y: +(o.offsetTop / em).toFixed(2)}; });
+    const others = [...P.querySelectorAll('.card')].filter(o => o !== c).map(o => ({l: o.offsetLeft, r: o.offsetLeft + o.offsetWidth, t: o.offsetTop, b: o.offsetTop + o.offsetHeight}));
+    const xs = [16, P.clientWidth / 2, P.clientWidth - 16], ys = [16];
+    others.forEach(o => { xs.push(o.l, (o.l + o.r) / 2, o.r); ys.push(o.t, (o.t + o.b) / 2, o.b); });
+    const w = c.offsetWidth, h = c.offsetHeight, sl = c.offsetLeft, st = c.offsetTop, x0 = e.clientX, y0 = e.clientY;
+    moving = true; c.classList.add('moving'); c.setPointerCapture(e.pointerId);
+    const lines = [];
+    const clear = () => { lines.splice(0).forEach(n => n.remove()); };
+    const line = (cls, pos) => { const n = document.createElement('div'); n.className = 'gl ' + cls; n.style[cls === 'v' ? 'left' : 'top'] = pos + 'px'; P.appendChild(n); lines.push(n); };
+    const snap1 = (start, size, targets) => {          // başlangıç / orta / bitiş kenarı için en yakın hedef
+      let best = null;
+      [0, size / 2, size].forEach(off => targets.forEach(t => { const d = t - (start + off); if (Math.abs(d) <= SNAP && (!best || Math.abs(d) < Math.abs(best.d))) best = {d, t}; }));
+      return best;
+    };
+    const mv = ev => {
+      let nx = Math.max(0, sl + ev.clientX - x0), ny = Math.max(0, st + ev.clientY - y0);
+      clear();
+      if (cfg.guides) {
+        const sx = snap1(nx, w, xs), sy = snap1(ny, h, ys);
+        if (sx) { nx += sx.d; line('v', sx.t); } if (sy) { ny += sy.d; line('h', sy.t); }
+        nx = Math.max(0, nx); ny = Math.max(0, ny);
+      }
+      c.style.left = nx + 'px'; c.style.top = ny + 'px';
+      P.style.minHeight = Math.max(parseFloat(P.style.minHeight) || 0, ny + h + 24) + 'px';
+    };
+    const up = () => {
+      c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up);
+      clear(); c.classList.remove('moving'); moving = false;
+      cfg.pos[k] = {x: +(c.offsetLeft / em).toFixed(2), y: +(c.offsetTop / em).toFixed(2)};
+      c.style.left = cfg.pos[k].x + 'em'; c.style.top = cfg.pos[k].y + 'em';
+      save(); fitPanel();
+    };
+    c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  });
+})();
+
+/* ---------- basit tasarım sıralama ---------- */
+let odrag = null;
+function orderKeys() { return [...document.querySelectorAll('#orderList .oi')].map(x => x.dataset.k); }
+function saveOrder() { const now = orderKeys(); cfg.simpleOrder = [...now, ...cfg.simpleOrder.filter(k => !now.includes(k))]; save(); const m = $('#ordMsg'); m.textContent = 'Kaydedildi ✓'; m.className = 'msg ok'; clearTimeout(saveOrder.t); saveOrder.t = setTimeout(() => m.textContent = '', 2000); }
+function renderOrder() {
+  const L = $('#orderList'); if (!raw) { L.textContent = ''; return; }
+  const items = simpleItems(filtered(raw));
+  L.innerHTML = items.length ? items.map(x => `<div class="oi" draggable="true" data-k="${esc(x.k)}"><span class="og" title="Sürükle">⋮⋮</span><span class="on">${x.pre ? `<span class="pre">${esc(x.pre)} · </span>` : ''}${esc(x.s.Text)}</span><span class="ov">${esc(x.s.Value)}</span><button class="ob up" title="Yukarı">▲</button><button class="ob dn" title="Aşağı">▼</button></div>`).join('') : '<p class="mute" style="padding:8px">Gösterilecek sensör yok.</p>';
+}
+function updateOrderValues() {
+  if (odrag || !raw) return;
+  const m = {}; simpleItems(filtered(raw)).forEach(x => m[x.k] = x.s.Value);
+  document.querySelectorAll('#orderList .oi').forEach(r => { const v = r.querySelector('.ov'); if (v && m[r.dataset.k] !== undefined) v.textContent = m[r.dataset.k]; });
+}
+function setView(v) {
+  $('#editor').classList.toggle('ord', v === 'order');
+  $('#vTree').classList.toggle('on', v !== 'order'); $('#vOrder').classList.toggle('on', v === 'order');
+  if (v === 'order') { $('#simpleHw').checked = !!cfg.simpleHw; renderOrder(); }
+}
+$('#vTree').onclick = () => setView('tree');
+$('#vOrder').onclick = () => setView('order');
+$('#simpleHw').onchange = e => { cfg.simpleHw = e.target.checked; save(); renderOrder(); };
+$('#ordReset').onclick = () => { cfg.simpleOrder = []; save(); renderOrder(); const m = $('#ordMsg'); m.className = 'msg ok'; m.textContent = 'Sıra sıfırlandı ✓'; };
+(() => {
+  const L = $('#orderList');
+  L.addEventListener('click', e => {
+    const b = e.target.closest('.ob'); if (!b) return; const r = b.closest('.oi');
+    if (b.classList.contains('up') && r.previousElementSibling) r.parentNode.insertBefore(r, r.previousElementSibling);
+    else if (b.classList.contains('dn') && r.nextElementSibling) r.parentNode.insertBefore(r.nextElementSibling, r);
+    else return;
+    saveOrder();
+  });
+  L.addEventListener('dragstart', e => { const r = e.target.closest('.oi'); if (!r) return; odrag = r; r.classList.add('od'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', r.dataset.k); } catch (_) {} });
+  L.addEventListener('dragover', e => {
+    if (!odrag) return; e.preventDefault();
+    const r = e.target.closest('.oi'); if (!r || r === odrag) return;
+    const b = r.getBoundingClientRect(); r.parentNode.insertBefore(odrag, e.clientY > b.top + b.height / 2 ? r.nextSibling : r);
+  });
+  L.addEventListener('dragend', () => { if (!odrag) return; odrag.classList.remove('od'); odrag = null; saveOrder(); });
+})();
+
+/* ---------- düzenleme ağacı ---------- */
+let openState = {}, treeSig = '';
+function buildNode(n, lvl) {
+  const kids = n.Children || [], k = n._k, off = hidden.has(k);
+  const d = document.createElement('div');
+  d.className = 'lvl' + lvl; d.dataset.k = k; d.dataset.t = (n.Text + ' ' + (cfg.renames[k] || '')).toLowerCase();
+  const r = document.createElement('div'); r.className = 'n' + (off ? ' off' : '');
+  const open = openState[k] ?? (lvl < 2);
+  r.innerHTML = `<span class="tw">${kids.length ? (open ? '▾' : '▸') : ''}</span>
+    <input type="checkbox" ${off ? '' : 'checked'}>
+    <span class="name">${esc(n.Text)}${lvl === 1 ? ` <span class="tag">(${esc(n._addr)})</span>` : ''}</span>
+    <input type="text" placeholder="${lvl === 1 ? 'bilgisayar adı' : 'yeni ad'}" value="${esc(cfg.renames[k] || '')}">
+    ${lvl >= 3 && kids.length && !n.HardwareId ? `<button class="tbtn" title="Panelde bu grubun başlık yazısını göster / gizle"></button>` : ''}
+    <span class="val">${esc(n.Value || '')}</span>`;
+  d.appendChild(r);
+  const tb = r.querySelector('.tbtn');
+  if (tb) {
+    const paint = () => { const off = cfg.hideGrpAll || cfg.hideTitles.includes(k); tb.textContent = off ? 'Başlık: gizli' : 'Başlık: açık'; tb.classList.toggle('mute', off); tb.disabled = !!cfg.hideGrpAll; };
+    paint();
+    tb.onclick = () => { const i = cfg.hideTitles.indexOf(k); i < 0 ? cfg.hideTitles.push(k) : cfg.hideTitles.splice(i, 1); save(); paint(); flash('Kaydedildi ✓'); };
+  }
+  const cb = r.querySelector('input[type=checkbox]');
+  cb.onchange = () => { cb.checked ? hidden.delete(k) : hidden.add(k); r.classList.toggle('off', !cb.checked); commit(); search(); };
+  const ren = r.querySelector('input[type=text]');
+  ren.oninput = () => { ren.value.trim() ? cfg.renames[k] = ren.value : delete cfg.renames[k]; commit(); };
+  if (kids.length) {
+    const c = document.createElement('div'); c.className = 'kids'; if (!open) c.style.display = 'none';
+    kids.forEach(ch => c.appendChild(buildNode(ch, lvl + 1))); d.appendChild(c);
+    const tw = r.querySelector('.tw');
+    tw.onclick = () => { const o = c.style.display === 'none'; c.style.display = o ? '' : 'none'; tw.textContent = o ? '▾' : '▸'; openState[k] = o; };
+  }
+  return d;
+}
+const sigOf = r => (r.Children || []).map(m => m._k).join(',');
+function renderTree() {
+  if (!raw) return;
+  const t = $('#tree'); t.innerHTML = '';
+  (raw.Children || []).forEach(c => t.appendChild(buildNode(c, 1)));
+  if (!raw.Children.length) t.innerHTML = '<p class="mute">Bağlı bilgisayar yok.</p>';
+  treeSig = sigOf(raw); search();
+}
+function updateTreeValues() {   // ağacı yeniden kurmadan değerleri tazele (yazarken odak kaybolmasın)
+  if (sigOf(raw) !== treeSig && !document.activeElement.closest?.('#tree')) return renderTree();
+  const map = {}; const w = n => { map[n._k] = n.Value; (n.Children || []).forEach(w); }; w(raw);
+  document.querySelectorAll('#tree [data-k]').forEach(d => { const v = d.querySelector(':scope>.n .val'); if (v) v.textContent = map[d.dataset.k] || ''; });
+}
+function search() {
+  const q = $('#q').value.trim().toLowerCase();
+  const walk = d => {
+    const kids = [...d.querySelectorAll(':scope>.kids>[data-k]')], res = kids.map(walk);
+    const gone = !!cfg.editHideOff && (hidden.has(d.dataset.k) || (kids.length > 0 && res.every(r => r.gone)));
+    const match = !q || d.dataset.t.includes(q) || res.some(r => !r.gone && r.match);
+    const show = !gone && match;
+    d.style.display = show ? '' : 'none';
+    if (show && q && kids.length) { const c = d.querySelector(':scope>.kids'); c.style.display = ''; d.querySelector(':scope>.n .tw').textContent = '▾'; }
+    return {gone, match};
+  };
+  document.querySelectorAll('#tree>[data-k]').forEach(walk);
+  const n = $('#hidCnt'); if (n) n.textContent = hidden.size;
+}
+function bulk(show) {
+  const q = $('#q').value.trim().toLowerCase(); if (!q) return flash('Önce arama kutusuna bir şey yaz', false);
+  const hits = [...document.querySelectorAll('#tree [data-k]')].filter(d => d.dataset.t.includes(q) && !d.querySelector('.kids'));
+  if (!hits.length) return flash('Eşleşen sensör yok', false);
+  hits.forEach(d => { const k = d.dataset.k; show ? hidden.delete(k) : hidden.add(k); const r = d.querySelector(':scope>.n'); r.classList.toggle('off', !show); r.querySelector('input[type=checkbox]').checked = show; });
+  commit(); search(); flash(hits.length + ' sensör ' + (show ? 'gösterildi' : 'gizlendi'));
+}
+let flashT; function flash(t, ok = true) { const m = $('#msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'bad'); clearTimeout(flashT); flashT = setTimeout(() => m.textContent = '', 2500); }
+function commit() { cfg.hidden = [...hidden]; save(); flash('Kaydedildi ✓'); }
+
+$('#q').oninput = search;
+$('#showM').onclick = () => bulk(true);
+$('#hideM').onclick = () => bulk(false);
+$('#showBars').onchange = e => setBars({showBars: e.target.checked});
+$('#barHeat').onchange = e => setBars({barHeat: e.target.checked});
+$('#barColor').oninput = e => setBars({barColor: e.target.value});
+$('#barOp').oninput = e => setBars({barOpacity: +e.target.value});
+$('#brBtn').onclick = () => setBars({showBars: !cfg.showBars});
+$('#hideGrpAll').onchange = e => { cfg.hideGrpAll = e.target.checked; save(); renderTree(); flash('Kaydedildi ✓'); };
+$('#editHide').onchange = e => { cfg.editHideOff = e.target.checked; save(); search(); };
+$('#rzReset').onclick = () => { cfg.sizes = {}; save(); flash('Boyutlar sıfırlandı ✓'); };
+$('#hideEmpty').onchange = e => { cfg.hideEmptyGroups = e.target.checked; commit(); };
+function applyMinMax() { $('#mmBtn').classList.toggle('on', !!cfg.showMinMax); $('#showMinMax').checked = !!cfg.showMinMax; }
+function setMinMax(v) { cfg.showMinMax = v; applyMinMax(); save(); if (mode === 'panel') renderPanel(); }
+$('#showMinMax').onchange = e => { setMinMax(e.target.checked); flash('Kaydedildi ✓'); };
+$('#mmBtn').onclick = () => setMinMax(!cfg.showMinMax);
+$('#interval').onchange = e => { cfg.interval = Math.min(60, Math.max(1, +e.target.value || 2)); e.target.value = cfg.interval; commit(); startLoop(); };
+$('#ptitle').oninput = e => { cfg.title = e.target.value; setTitle(); commit(); };
+
+const exportJson = () => { const {theme, ...out} = cfg; out.hidden = [...hidden]; return JSON.stringify(out, null, 2); };
+async function applyImported(d) { cfg = migrate({...DEF, ...d, theme: cfg.theme}); hidden = new Set(cfg.hidden); save(); fillControls(); await tick(); renderTree(); }
+const IS_APP = /; wv\)|LHMPanelApp/.test(navigator.userAgent);   // Android uygulaması içinde
+if (IS_APP) { $('#exp').classList.add('hide'); $('#imp').classList.add('hide'); }
+$('#txt').onclick = () => { $('#txtArea').value = exportJson(); $('#txtMsg').textContent = ''; $('#txtModal').classList.remove('hide'); };
+$('#txtClose').onclick = () => $('#txtModal').classList.add('hide');
+$('#txtCopy').onclick = async () => {
+  const t = $('#txtArea'); t.focus(); t.select();
+  let ok = false; try { await navigator.clipboard.writeText(t.value); ok = true; } catch (_) { try { ok = document.execCommand('copy'); } catch (__) {} }
+  $('#txtMsg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#txtMsg').textContent = ok ? 'Kopyalandı ✓' : 'Metin seçildi, elle kopyala';
+};
+$('#txtLoad').onclick = async () => {
+  try { await applyImported(JSON.parse($('#txtArea').value)); $('#txtModal').classList.add('hide'); flash('Ayarlar yüklendi ✓'); }
+  catch (_) { $('#txtMsg').className = 'msg bad'; $('#txtMsg').textContent = 'Metin geçerli değil'; }
+};
+$('#exp').onclick = () => {
+  const out = JSON.parse(exportJson());
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], {type: 'application/json'}));
+  a.download = 'lhm-panel-ayarlar.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#imp').onclick = () => $('#impFile').click();
+$('#impFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await applyImported(JSON.parse(await f.text())); flash('Ayarlar yüklendi ✓'); }
+  catch (err) { flash('Dosya okunamadı', false); }
+  e.target.value = '';
+};
+
+/* ---------- akış ---------- */
+const setTitle = () => { const t = cfg.title.trim() || 'LHM Panel'; $('#title').textContent = t; document.title = t; };
+function fillControls() { applyLayout(); applyScale(); applyBar(); $('#hideEmpty').checked = cfg.hideEmptyGroups; $('#editHide').checked = !!cfg.editHideOff; $('#hideGrpAll').checked = !!cfg.hideGrpAll; applyBars(); applyMinMax(); $('#interval').value = cfg.interval; $('#ptitle').value = cfg.title; setTitle(); }
+
+function setMode(m) {
+  mode = m;
+  $('#mPanel').classList.toggle('on', m === 'panel'); $('#mEdit').classList.toggle('on', m === 'edit');
+  $('#lay').classList.toggle('hide', m !== 'panel'); $('#aln').classList.toggle('hide', m !== 'panel'); $('#fs').classList.toggle('hide', m !== 'panel'); $('#mmBtn').classList.toggle('hide', m !== 'panel'); $('#dsBtn').classList.toggle('hide', m !== 'panel'); $('#gdBtn').classList.toggle('hide', m !== 'panel' || cfg.layout !== 'free'); $('#brBtn').classList.toggle('hide', m !== 'panel'); $('#panel').classList.toggle('hide', m !== 'panel'); $('#editor').classList.toggle('hide', m !== 'edit');
+  m === 'edit' ? renderTree() : renderPanel();
+}
+$('#mPanel').onclick = () => setMode('panel');
+$('#mEdit').onclick = () => setMode('edit');
+
+function showStatus() {
+  const bad = cfg.sources.filter(s => errors[s.id]);
+  $('#status').innerHTML = bad.map(s => `<div>⚠ <b>${esc(s.addr)}</b>: ${esc(errors[s.id])}</div>`).join('');
+  $('#dot').className = 'dot ' + (!bad.length ? 'on' : bad.length === cfg.sources.length ? 'err' : 'part');
+}
+let busy = false;
+async function tick() {
+  if (busy) return; busy = true;
+  try {
+    raw = await fetchAll(); showStatus();
+    $('#ts').textContent = new Date().toLocaleTimeString('tr-TR');
+    if (mode === 'panel') { if (!dragging && !resizing && !moving) renderPanel(); }
+    else { if (!$('#tree').children.length) renderTree(); else updateTreeValues(); if ($('#editor').classList.contains('ord')) updateOrderValues(); }
+  } finally { busy = false; }
+}
+function startLoop() { clearInterval(timer); timer = setInterval(tick, cfg.interval * 1000); }
+
+function showConnected() {
+  $('#connect').classList.add('hide'); $('#bar').classList.remove('hide'); $('#modes').classList.remove('hide'); $('#disc').classList.remove('hide'); $('#rst').classList.remove('hide');
+  fillControls(); setMode('panel'); tick(); startLoop();
+}
+
+/* ---------- bağlantı ekranı: birden çok bilgisayar ---------- */
+let draft = [];
+function renderSrcs() {
+  if (!draft.length) draft.push({id: newId(), addr: ''});
+  $('#srcs').innerHTML = draft.map((s, i) => `<div class="f" data-i="${i}">
+      <span class="st" title="${esc(s.err || '')}">${s.st || (i + 1) + '.'}</span>
+      <input type="text" value="${esc(s.addr)}" placeholder="${i ? '192.168.1.11:8085' : '192.168.1.10:8085'}">
+      <button title="Kaldır" ${draft.length < 2 ? 'disabled' : ''}>✕</button>
+    </div>`).join('');
+  $('#srcs').querySelectorAll('.f').forEach(f => {
+    const i = +f.dataset.i, inp = f.querySelector('input');
+    inp.oninput = () => { draft[i].addr = inp.value; };
+    inp.onkeydown = e => { if (e.key === 'Enter') connect(); };
+    f.querySelector('button').onclick = () => { draft.splice(i, 1); renderSrcs(); };
+  });
+}
+$('#addSrc').onclick = () => { draft.push({id: newId(), addr: ''}); renderSrcs(); $('#srcs .f:last-child input').focus(); };
+
+async function connect() {
+  draft = draft.filter(s => s.addr.trim());
+  if (!draft.length) { renderSrcs(); return; }
+  $('#cerr').textContent = 'Bağlanılıyor…'; $('#go').disabled = true;
+  draft.forEach(s => { s.st = '…'; s.err = ''; }); renderSrcs();
+  const res = await Promise.allSettled(draft.map(s => fetchOne({id: s.id, addr: s.addr.trim()})));
+  res.forEach((r, i) => { draft[i].st = r.status === 'fulfilled' ? '✓' : '✕'; draft[i].err = r.status === 'fulfilled' ? '' : explain(r.reason); });
+  renderSrcs(); $('#go').disabled = false;
+  const fails = draft.filter(s => s.err);
+  if (fails.length === draft.length) { $('#cerr').textContent = fails.map(s => s.addr + ': ' + s.err).join('\n') + (IS_APP ? '\n\nTelefon bilgisayarlarla aynı Wi-Fi ağında mı? Telefonun Chrome tarayıcısında http://' + draft[0].addr.replace(/^https?:\/\//,'') + ' adresini açabiliyor musun?' : '\n\nBu sayfayı bilgisayarına indirip dosya olarak açtığından emin ol.'); return; }
+  // Kaldırılan bilgisayarların ayarlarını temizle
+  const keep = new Set(draft.map(s => s.id)), own = k => keep.has(k.split('|')[0]);
+  cfg.sources = draft.map(({id, addr}) => ({id, addr: addr.trim()}));
+  hidden = new Set([...hidden].filter(own)); cfg.hidden = [...hidden];
+  cfg.order = cfg.order.filter(own); cfg.hideTitles = cfg.hideTitles.filter(own); cfg.pos = Object.fromEntries(Object.entries(cfg.pos).filter(([k]) => own(k))); cfg.simpleOrder = cfg.simpleOrder.filter(own);
+  cfg.sizes = Object.fromEntries(Object.entries(cfg.sizes).filter(([k]) => own(k)));
+  cfg.renames = Object.fromEntries(Object.entries(cfg.renames).filter(([k]) => own(k)));
+  save(); $('#cerr').textContent = '';
+  $('#tree').innerHTML = ''; showConnected();
+}
+$('#go').onclick = connect;
+$('#disc').onclick = () => {
+  clearInterval(timer); raw = null; $('#tree').innerHTML = ''; $('#panel').innerHTML = ''; $('#status').textContent = '';
+  ['#panel', '#editor', '#modes', '#disc', '#rst', '#lay', '#aln', '#fs', '#bar', '#mmBtn', '#brBtn', '#gdBtn', '#dsBtn'].forEach(s => $(s).classList.add('hide'));
+  $('header').classList.remove('min');
+  draft = cfg.sources.map(s => ({...s})); renderSrcs();
+  $('#connect').classList.remove('hide'); $('#dot').className = 'dot'; $('#ts').textContent = '';
+};
+
+$('#rst').onclick = () => {
+  if (!confirm('Tüm ayarlar sıfırlansın mı?\n\nGizlenenler, adlandırmalar, yerleşim, tasarım, tema ve yazı boyutu varsayılana döner. Bilgisayar adresleri korunur.')) return;
+  cfg = migrate({...DEF, sources: cfg.sources}); save();
+  location.reload();
+};
+if (IS_APP) $('#hintFile').classList.add('hide');
+setTitle();
+draft = cfg.sources.map(s => ({...s})); renderSrcs();
+if (cfg.sources.length) showConnected();
+})();
+</script>
+</body>
+</html>

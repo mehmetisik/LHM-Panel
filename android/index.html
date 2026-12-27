@@ -1,0 +1,1552 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0E1114">
+<title>LHM Panel</title>
+<!--
+  LHM Panel — Android sürümü 3.0
+  Android 7.0 (eski WebView, Chrome 51) uyumu için kurallar:
+  - JavaScript ES5: var, function; async/await, ?., ??, {...nesne}, Object.values, fetch/AbortController YOK.
+  - CSS: flexbox; grid, flex "gap", inset, aspect-ratio, position:sticky YOK.
+  Performans: ekran yalnızca yapı değişince (sensör seçimi, görünüm, ekran boyutu) baştan kurulur;
+  her yenilemede sadece değişen yazılar ve çubuklar güncellenir. Uygulama arka plandayken veri çekilmez.
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0E1114;color:#E8EBEF;font-family:Roboto,"Segoe UI",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font-family:inherit;cursor:pointer}
+.hide{display:none!important}
+#hdr{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;padding:0 2px 0 14px;border-bottom:1px solid #1F242B}
+#hdr h1{margin:0;font-size:16px;font-weight:600}
+#st{margin-left:12px;font-size:12px;color:#8E97A3;display:flex;align-items:center;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5C6470;margin-right:6px;flex:none}
+.dot.ok{background:#4CD486}.dot.part{background:#FFB547}.dot.bad{background:#FF6B5B}
+.sp{flex:1}
+.ib{width:44px;height:44px;border:0;background:none;color:#8E97A3;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+#panel{position:absolute;left:0;right:0;bottom:0;top:48px;overflow:hidden}
+body.nohdr #hdr{display:none}
+body.nohdr #panel{top:0}
+.msg{position:absolute;left:24px;right:24px;top:40%;text-align:center;color:#8E97A3;font-size:15px;line-height:1.5}
+.msg .btn{margin-top:14px}
+
+/* ortak */
+.sl{font-size:12px;font-weight:600;letter-spacing:.05em;color:#8E97A3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px;display:flex;align-items:flex-start}
+.off{opacity:.45}
+#panel{-webkit-touch-callout:none}
+#ins{position:fixed;z-index:11;background:#5AA9FF;border-radius:2px;pointer-events:none;box-shadow:0 0 8px #5AA9FF}
+.ghost{z-index:10;pointer-events:none;opacity:.8;background:#20262E!important;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.row{display:flex}
+.n{font-weight:600;letter-spacing:-.02em}
+.u{font-weight:500;color:#8E97A3;margin-left:.12em;letter-spacing:0}
+.w .n{color:#FFB547}.h .n{color:#FF6B5B}
+
+/* A: kartlar */
+.t{background:#171B20;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;flex:1 1 0;min-width:0}
+.tl{color:#8E97A3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.tv{line-height:1;white-space:nowrap}
+.tb{background:#262C34;border-radius:3px;overflow:hidden}
+.tb i{display:block;height:100%;background:#5AA9FF;-webkit-transform-origin:0 0;transform-origin:0 0;-webkit-transform:scaleX(0);transform:scaleX(0)}
+.dy{display:flex;color:#8E97A3;white-space:nowrap;overflow:hidden;line-height:1.25}
+.dy span{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-right:.5em}
+.dy b{flex:none;color:#C3C9D1;font-weight:600}
+.tvr{display:flex;align-items:flex-end;justify-content:space-between}
+.tvr .dy{margin-left:6px;min-width:0}
+.th2{display:flex;align-items:center;flex:none;min-width:0}
+.th2 .tl{flex:1;min-width:0}
+.ki{flex:none;margin-left:6px;color:#6B7480;display:block}
+.w .ki{color:#FFB547}.h .ki{color:#FF6B5B}
+.w .tb i,.w .lb{background:#FFB547}.h .tb i,.h .lb{background:#FF6B5B}
+
+/* B: liste */
+.li{position:relative;display:flex;align-items:center;justify-content:space-between;background:#171B20;border-radius:10px;overflow:hidden}
+.lb{position:absolute;left:0;top:0;bottom:0;width:100%;background:#5AA9FF;opacity:.16;-webkit-transform-origin:0 0;transform-origin:0 0;-webkit-transform:scaleX(0);transform:scaleX(0)}
+.ll{position:relative;flex:1;min-width:0;color:#C3C9D1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:10px}
+.li .tv{position:relative}
+
+/* C: halkalar */
+.rt{background:#171B20;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;flex:1 1 0;min-width:0}
+.rw{position:relative;flex:none}
+.rw svg{display:block}
+.rv{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1}
+.rg{stroke:#5AA9FF}.w .rg{stroke:#FFB547}.h .rg{stroke:#FF6B5B}
+.rl{color:#C3C9D1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.25;text-align:center}
+
+/* D: sütunlar */
+.cols{display:flex;height:100%}
+.col{background:#171B20;border-radius:12px;display:flex;flex-direction:column;flex:none;overflow:hidden}
+.cr{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #22272E;min-height:0}
+.cr:last-child{border-bottom:0}
+.cr.st{flex-direction:column;align-items:flex-start;justify-content:center}
+.cl{color:#C3C9D1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.cr .tv{white-space:nowrap;line-height:1.05;margin-left:6px}
+.cr.st .tv{margin-left:0}
+
+/* ayarlar */
+#set{position:absolute;left:0;top:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0E1114}
+.sh{height:52px;display:flex;align-items:center;padding:0 12px 0 2px;border-bottom:1px solid #1F242B}
+.sh h1{margin:0 0 0 4px;font-size:17px;font-weight:600}
+#sb{padding:6px 14px 48px}
+.cap{font-size:12px;font-weight:600;letter-spacing:.06em;color:#8E97A3;margin:20px 0 8px}
+.seg{display:flex;background:#171B20;border-radius:10px;padding:3px}
+.seg button{flex:1;height:40px;border:0;border-radius:8px;background:none;color:#C3C9D1;font-size:14px;padding:0}
+.seg button.on{background:#5AA9FF;color:#0E1114;font-weight:600}
+.card{background:#171B20;border-radius:12px;margin-bottom:8px;overflow:hidden}
+.ch{display:flex;align-items:center;min-height:56px;padding:6px 8px 6px 14px}
+.cn{flex:1;min-width:0}
+.cn b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cn small{display:block;color:#8E97A3;font-size:12px;margin-top:2px}
+.btn{height:40px;padding:0 12px;border:1px solid #2A3038;border-radius:8px;background:none;color:#E8EBEF;font-size:14px;margin-left:6px;flex:none}
+.btn.pri{background:#5AA9FF;border-color:#5AA9FF;color:#0E1114;font-weight:600}
+.btn.dng{color:#FF8A7D;border-color:#4A2B2B}
+.er{color:#FF8A7D;font-size:13px;line-height:1.45;padding:0 14px 12px}
+.nm{display:flex;align-items:center;padding:4px 14px 12px}
+.nm span{font-size:13px;color:#8E97A3;margin-right:10px;white-space:nowrap}
+.nm input{flex:1}
+.hw{display:flex;align-items:center;width:100%;min-height:46px;padding:0 14px;border:0;border-top:1px solid #22272E;background:none;color:#E8EBEF;font-size:14px;font-weight:600;text-align:left}
+.hw .hn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hw small{color:#8E97A3;font-weight:400;margin:0 8px;white-space:nowrap}
+.sr{display:flex;align-items:center;min-height:44px;padding:0 0 0 14px;border-top:1px solid #1C2026}
+.sr label{flex:1;display:flex;align-items:center;min-width:0;min-height:44px}
+.sr input{width:20px;height:20px;margin:0 12px 0 0;flex:none}
+.sn{flex:1;min-width:0;font-size:14px;color:#C3C9D1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv{font-size:13px;color:#8E97A3;margin-left:8px;white-space:nowrap}
+.ren{width:44px;height:44px;border:0;background:none;color:#8E97A3;padding:0;flex:none;display:flex;align-items:center;justify-content:center}
+.sr .ri{flex:1;height:36px;margin-right:6px}
+.add{display:flex;align-items:center}
+.add input{flex:1;min-width:0}
+input[type=text]{background:#0E1114;border:1px solid #2A3038;border-radius:8px;color:#E8EBEF;font-family:inherit;font-size:15px;padding:0 12px;height:44px;-webkit-user-select:text;user-select:text}
+input[type=text]:focus{outline:0;border-color:#5AA9FF}
+.note{font-size:13px;color:#8E97A3;line-height:1.55;margin-top:10px}
+.intro{background:#171B20;border-radius:12px;padding:14px;font-size:14px;line-height:1.55;color:#C3C9D1;margin-top:14px}
+.intro b{color:#E8EBEF}
+/* 3.3: seçenekler, bağlantı uyarısı, karartma, geçmiş grafiği, ağda arama */
+.opt{display:flex;align-items:center;min-height:52px;padding:8px 14px;border-top:1px solid #1C2026;font-size:14px;color:#E8EBEF}
+.opt:first-child{border-top:0}
+.opt input{width:20px;height:20px;margin:0 12px 0 0;flex:none}
+.ol{flex:1;min-width:0}
+.ol small{display:block;color:#8E97A3;font-size:12px;margin-top:2px;line-height:1.4}
+.lb2{font-size:13px;color:#8E97A3;margin:12px 0 6px}
+select{background:#171B20;border:1px solid #2A3038;border-radius:8px;color:#E8EBEF;font-family:inherit;font-size:15px;height:40px;padding:0 8px}
+.hrs{display:flex;align-items:center;font-size:14px;color:#C3C9D1;margin-top:10px}
+.hrs select{margin:0 8px}
+.wide{width:100%;margin:8px 0 0!important}
+#lost{position:fixed;top:6px;right:6px;z-index:8;background:rgba(58,30,30,.92);color:#FFB3A8;font-size:12px;padding:4px 10px 4px 8px;border-radius:12px;pointer-events:none;display:flex;align-items:center}
+#lost .dot{background:#FF6B5B}
+#dim{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;pointer-events:none;z-index:30}
+.spkp{position:relative;z-index:0}
+.spk{position:absolute;left:0;bottom:0;width:100%;height:55%;z-index:-1;pointer-events:none;display:block}
+.spk polyline{fill:none;stroke:#5AA9FF;stroke-width:1.5;opacity:.45}
+.w .spk polyline{stroke:#FFB547}.h .spk polyline{stroke:#FF6B5B}
+/* 3.7: basılı tutma menüsü (Taşı / Arka plan rengi) */
+#pm{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+.pmb{background:#1C2128;border-radius:14px;padding:14px;width:320px;max-width:92%;max-height:100%;overflow-y:auto}
+.pmt{font-size:14px;font-weight:600;color:#C3C9D1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmb .btn{display:block;width:100%;margin:10px 0 0;height:46px;font-size:15px}
+@media (max-height:440px){.pmb{padding:10px 14px}.pmb .btn{height:38px;margin-top:6px}}
+.sws{display:flex;flex-wrap:wrap;margin:6px -4px 0}
+.swc{width:25%;padding:4px}
+.sw{display:block;width:100%;height:62px;border:2px solid transparent;border-radius:10px;color:#E8EBEF;padding:4px 2px;text-align:center}
+.sw.on{border-color:#5AA9FF}
+.swn{display:block;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden}
+.sw small{display:block;font-size:11px;color:#8E97A3;margin-top:3px;white-space:nowrap;overflow:hidden}
+#tip{position:fixed;left:50%;bottom:16px;-webkit-transform:translateX(-50%);transform:translateX(-50%);z-index:12;background:#1C2128;border:1px solid #2A3038;color:#E8EBEF;font-size:13px;padding:8px 14px;border-radius:18px;pointer-events:none;white-space:nowrap}
+#oops{position:absolute;left:8px;right:8px;bottom:8px;background:#3A1E1E;color:#FFD2CC;font-size:12px;padding:8px 10px;border-radius:8px;white-space:pre-wrap;z-index:9}
+</style>
+</head>
+<body>
+<div id="hdr">
+  <h1>LHM Panel</h1>
+  <span id="st"><span id="dot" class="dot"></span><span id="stt"></span></span>
+  <span class="sp"></span>
+  <button class="ib" id="gear" aria-label="Ayarlar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M4 12h4M14 12h6M4 18h12"/><circle cx="17" cy="6" r="2"/><circle cx="11" cy="12" r="2"/><circle cx="19" cy="18" r="2"/></svg></button>
+</div>
+<div id="panel"></div>
+<div id="set" class="hide">
+  <div class="sh">
+    <button class="ib" id="back" aria-label="Geri"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8EBEF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1>Ayarlar</h1>
+  </div>
+  <div id="sb"></div>
+</div>
+<div id="lost" class="hide"><span class="dot"></span><span id="lostt">Bağlantı yok</span></div>
+<div id="dim" class="hide"></div>
+<div id="oops" class="hide"></div>
+<div id="pm" class="hide"></div>
+<div id="tip" class="hide"></div>
+<script>
+(function () {
+'use strict';
+
+/* ---------- yardımcılar ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function px(v) { return (Math.round(v * 10) / 10) + 'px'; }
+
+window.onerror = function (msg, src, line) {
+  var o = $('oops'); o.textContent = 'Hata: ' + msg + ' (satır ' + line + ')'; o.className = '';
+  setTimeout(function () { o.className = 'hide'; }, 8000);
+};
+
+/* ---------- ayarlar ---------- */
+var KEY = 'lhm-panel-v3';
+var TWS = [60, 65, 70, 75, 80], THS = [75, 80, 85, 90, 95];   // seçilebilir sıcaklık sınırları
+var APP = /LHMPanelApp/.test(navigator.userAgent);            // Android uygulamasının içinde mi
+function defaults() {
+  return { sources: [], sel: {}, ren: {}, names: {}, dn: {}, lbl: {}, inited: {}, view: 'cards', interval: 2, hdr: true,
+    bg: {},          // 3.7: kartların arka plan rengi: { sensörAnahtarı: 'blue' | 'green' ... } (BGS tablosu)
+    day: true,       // ağ indirme/yükleme hızı kartlarında toplam veri ve geçen süre
+    dayD: true,      // 3.10: aynısı disk okuma/yazma hızı kartlarında
+    dayU: 'auto',    // toplamın birimi: auto | mb | gb
+    hideZero: true,  // 3.11: değeri 0 olan öğeler panelde gizlenir, 0'dan çıkınca geri gelir
+    keep: {},        // 3.12: 0 olsa da gösterilecek sensörler: { sensörAnahtarı: 1 }
+    icons: true,     // 3.6: kart görünümünde donanım simgesi (CPU, GPU, disk, ağ...)
+    off: {},         // 3.5: panelde gösterilmeyen (devre dışı) bilgisayarlar: { kaynakId: 1 }
+    // 3.3 seçenekleri (Ayarlar'dan açılıp kapatılır)
+    warn: true,      // üst çubuk gizliyken bağlantı kopunca köşede uyarı
+    shift: true,     // ekran izi koruması: görüntü dakikada bir birkaç piksel kayar
+    spark: true,     // sensörlerin arkasında geçmiş grafiği
+    full: false,     // telefonun saat/pil ve gezinme çubuklarını gizle (yalnızca uygulamada)
+    dim: 'off', dimLv: 2, dimFrom: 23, dimTo: 7,   // karartma: off | always | night (saatler arası)
+    tw: 70, th: 85,  // sıcaklık renk sınırları: turuncu / kırmızı (°C)
+    alarm: false     // seçili bir sıcaklık kırmızıya geçince titret
+  };
+}
+function loadCfg() {
+  var d = defaults(), c = null, k;
+  try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { c = null; }
+  if (!c) {
+    // 2.x sürümünden geçiş: bilgisayar adresleri ve yeniden adlandırmalar korunur
+    c = {};
+    try {
+      var o = JSON.parse(localStorage.getItem('lhm-panel-v1') || 'null');
+      if (o && o.sources && o.sources.length) {
+        c.sources = o.sources.map(function (s) { return { id: String(s.id), addr: String(s.addr || '') }; });
+        if (o.renames && typeof o.renames === 'object') c.ren = o.renames;
+      } else if (o && o.addr) c.sources = [{ id: '1', addr: String(o.addr) }];
+      if (o && +o.interval) c.interval = +o.interval;
+    } catch (e) {}
+  }
+  for (k in d) if (own(d, k) && c[k] != null && typeof c[k] === typeof d[k]) d[k] = c[k];
+  if ([1, 2, 5, 10].indexOf(d.interval) < 0) d.interval = 2;
+  if (['off', 'always', 'night'].indexOf(d.dim) < 0) d.dim = 'off';
+  if (['auto', 'mb', 'gb'].indexOf(d.dayU) < 0) d.dayU = 'auto';
+  if ([1, 2, 3].indexOf(d.dimLv) < 0) d.dimLv = 2;
+  d.dimFrom = clamp(Math.round(d.dimFrom), 0, 23); d.dimTo = clamp(Math.round(d.dimTo), 0, 23);
+  if (TWS.indexOf(d.tw) < 0) d.tw = 70;
+  if (THS.indexOf(d.th) < 0) d.th = 85;
+  return d;
+}
+var cfg = loadCfg();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+save();
+
+/* ---------- veri ---------- */
+function baseUrl(a) {
+  a = String(a).trim().replace(/\/+$/, '').replace(/\/data\.json$/i, '');
+  if (!/^https?:\/\//i.test(a)) a = 'http://' + a;
+  if (/^https?:\/\/[^\/:]+$/i.test(a)) a += ':8085';
+  return a;
+}
+function get(addr, cb) {
+  var x = new XMLHttpRequest(), fin = false;
+  function done(e, d) { if (!fin) { fin = true; cb(e, d); } }
+  try { x.open('GET', baseUrl(addr) + '/data.json', true); } catch (e) { done('Adres geçersiz'); return; }
+  x.timeout = 4000;
+  x.onload = function () {
+    if (x.status === 200) {
+      var d; try { d = JSON.parse(x.responseText); } catch (e) { done('LHM geçersiz veri döndürdü'); return; }
+      done(null, d);
+    } else if (x.status === 401) done('LHM\'de kimlik doğrulama açık; kapatmanız gerekiyor.');
+    else done('LHM ' + x.status + ' hatası döndürdü.');
+  };
+  x.onerror = function () { done('Ulaşılamadı. Bilgisayar açık mı, LHM\'de Remote Web Server çalışıyor mu, telefon aynı Wi-Fi\'da mı?'); };
+  x.ontimeout = function () { done('Zaman aşımı: LHM yanıt vermedi.'); };
+  try { x.send(); } catch (e) { done('İstek gönderilemedi'); }
+}
+
+var KIND = [
+  [/cpu/, 'cpu', 'CPU'], [/gpu|nvidia|^ati$|radeon/, 'gpu', 'GPU'], [/^(ram|memory)/, 'ram', 'RAM'],
+  [/^(ssd|hdd|nvme|storage|disk)/, 'disk', 'Disk'], [/^nic|network/, 'net', 'Ağ'],
+  [/^(lpc|motherboard|mainboard|superio|chip|ec$)/, 'mb', 'Anakart'], [/^batt/, 'bat', 'Pil'], [/^psu/, 'psu', 'PSU']
+];
+function hwKind(n) {
+  var id = (String(n.HardwareId || '').split('/')[1] || '').toLowerCase();
+  if (!id) { var m = String(n.ImageURL || '').match(/([a-z]+)\.png$/i); id = m ? m[1].toLowerCase() : ''; }
+  for (var i = 0; i < KIND.length; i++) if (KIND[i][0].test(id)) return KIND[i];
+  return [null, 'other', ''];
+}
+var GROUP = { temperatures: 'temperature', load: 'load', fans: 'fan', controls: 'control', clocks: 'clock', powers: 'power',
+  voltages: 'voltage', data: 'data', throughput: 'throughput', levels: 'level', factors: 'factor', currents: 'current' };
+function typeOf(n, grp) {
+  if (n.SensorId) { var p = String(n.SensorId).split('/'); if (p.length > 2) return p[p.length - 2].toLowerCase(); }
+  if (n.Type) return String(n.Type).toLowerCase();
+  return GROUP[String(grp).toLowerCase()] || '';
+}
+var TR = { 'Temperature': 'Sıcaklık', 'Package': 'Paket', 'Total': 'Toplam', 'Core': 'Çekirdek', 'Core Max': 'Çekirdek en yüksek',
+  'Core Average': 'Çekirdek ort.', 'Hot Spot': 'Sıcak nokta', 'Memory': 'Bellek', 'Memory Used': 'Bellek kullanılan',
+  'Memory Free': 'Bellek boş', 'Memory Total': 'Bellek toplam', 'Memory Junction': 'Bellek bağlantı', 'Used Space': 'Doluluk',
+  'Total Activity': 'Etkinlik', 'Read Activity': 'Okuma etkinliği', 'Write Activity': 'Yazma etkinliği', 'Read Rate': 'Okuma',
+  'Write Rate': 'Yazma', 'Upload Speed': 'Yükleme', 'Download Speed': 'İndirme', 'Data Uploaded': 'Gönderilen',
+  'Data Downloaded': 'Alınan', 'Free Space': 'Boş alan', 'Total Space': 'Toplam alan', 'Network Utilization': 'Kullanım',
+  'Life': 'Ömür', 'Data Read': 'Okunan', 'Data Written': 'Yazılan', 'Power On Hours': 'Çalışma saati', 'Power On Count': 'Açılma sayısı',
+  'Charge Level': 'Şarj', 'Core (Tctl/Tdie)': 'Sıcaklık', 'Core (Tctl)': 'Sıcaklık', 'Core (Tdie)': 'Sıcaklık' };
+var RAM_TR = { 'Memory': '', 'Memory Used': 'Kullanılan', 'Memory Available': 'Boş', 'Virtual Memory': 'Sanal',
+  'Virtual Memory Used': 'Sanal kullanılan', 'Virtual Memory Available': 'Sanal boş' };
+function labelOf(pre, kind, text) {
+  var t = String(text || '').trim();
+  if (kind === 'ram' && own(RAM_TR, t)) t = RAM_TR[t];
+  else {
+    var p = pre.split(' ')[0];
+    if (p && t.toUpperCase().indexOf(p.toUpperCase() + ' ') === 0) t = t.slice(p.length + 1);
+    if (own(TR, t)) t = TR[t];
+  }
+  return (pre + (t ? ' ' + t : '')).trim() || String(text || '?');
+}
+
+var MUL = { 'B': 1, 'KB': 1e3, 'MB': 1e6, 'GB': 1e9, 'TB': 1e12, 'B/s': 1, 'KB/s': 1e3, 'MB/s': 1e6, 'GB/s': 1e9 };
+function pnum(str) {
+  var m = String(str == null ? '' : str).match(/^\s*(-?\d+(?:[.,]\d+)?)\s*(.*)$/);
+  return m ? { v: parseFloat(m[1].replace(',', '.')), u: m[2].trim() } : null;
+}
+function fmt(v, u) {
+  var a = Math.abs(v), t;
+  if (u === '°C' || u === '%' || u === 'RPM' || a >= 100) t = String(Math.round(v));
+  else if (a >= 10 || u !== 'V') t = v.toFixed(1);
+  else t = v.toFixed(2);
+  return t.replace('.', ',');
+}
+function mkSensor(k, n, type, kind) {
+  var s = { k: k, text: String(n.Text || ''), type: type, kind: kind, label: '', num: '-', unit: '', r: null, lv: '' };
+  var p = pnum(n.Value);
+  if (!p) { s.num = String(n.Value || '-').trim() || '-'; return s; }
+  var v = p.v, u = p.u;
+  s.v = v;
+  s.unit = u === 'RPM' ? 'rpm' : u;
+  s.num = fmt(v, u);
+  if (u === '%' || u === '°C') s.r = v / 100;
+  else if (type !== 'voltage') {
+    var q = pnum(n.Max);
+    if (q && q.v > 0) s.r = (v * (MUL[u] || 1)) / (q.v * (MUL[q.u] || 1));
+  }
+  if (s.r != null) s.r = clamp(s.r, 0, 1);
+  var hot = u === '°C' || (u === '%' && type === 'load' && (kind === 'cpu' || kind === 'gpu' || kind === 'ram' || s.text === 'Used Space'));
+  var hi = u === '°C' ? cfg.th : 85, wa = u === '°C' ? cfg.tw : 70;   // sıcaklık sınırları Ayarlar'dan
+  if (hot) s.lv = v >= hi ? 'h' : v >= wa ? 'w' : '';
+  return s;
+}
+function keyOf(n, pk, pre) { return (n.SensorId || n.HardwareId) ? pre + (n.SensorId || n.HardwareId) : pk + '/' + (n.Text || ''); }
+
+// Bir kaynağın data.json ağacını cihaz → donanım → sensör listesine çevirir
+function parse(src, d) {
+  var ms = d.Children || [], out = [], pre = src.id + '|';
+  for (var i = 0; i < ms.length; i++) {
+    var m = ms[i], dev = { id: ms.length > 1 ? src.id + '#' + i : src.id, src: src.id, name: String(m.Text || src.addr).trim(), hws: [] };
+    var mk = keyOf(m, pre, pre), kids = m.Children || [];
+    for (var j = 0; j < kids.length; j++) if ((kids[j].Children || []).length) walkHw(kids[j], mk, pre, dev);
+    finish(dev);
+    out.push(dev);
+  }
+  return out;
+}
+function walkHw(n, pk, pre, dev) {
+  var k = keyOf(n, pk, pre), kd = hwKind(n);
+  var hw = { k: k, name: String(n.Text || '').trim(), kind: kd[1], pre: kd[2], sensors: [] };
+  dev.hws.push(hw);
+  (function walk(node, nk, grp) {
+    var ch = node.Children || [];
+    for (var i = 0; i < ch.length; i++) {
+      var c = ch[i], ck = keyOf(c, nk, pre), cc = c.Children || [];
+      if (cc.length) { if (c.HardwareId) walkHw(c, nk, pre, dev); else walk(c, ck, String(c.Text || '')); }
+      else if (c.SensorId || (c.Value != null && c.Value !== '')) hw.sensors.push(mkSensor(ck, c, typeOf(c, grp), hw.kind));
+    }
+  })(n, k, '');
+}
+function finish(dev) {
+  var cnt = {}, idx = {};
+  dev.hws = dev.hws.filter(function (h) { return h.sensors.length; });
+  dev.hws.forEach(function (h) { cnt[h.kind] = (cnt[h.kind] || 0) + 1; });
+  dev.hws.forEach(function (h) {
+    idx[h.kind] = (idx[h.kind] || 0) + 1;
+    var p = (h.kind === 'net' || h.kind === 'other') ? h.name.slice(0, 16) : h.pre + (cnt[h.kind] > 1 ? ' ' + idx[h.kind] : '');
+    h.title = p;
+    h.sensors.forEach(function (s) { s.label = labelOf(p, h.kind, s.text); });
+  });
+}
+
+// Yeni bir cihaz ilk kez görüldüğünde mantıklı bir başlangıç seçimi yapar
+function autoSelect(dev) {
+  var want = [['cpu', 'temperature', /package|tctl|tdie/i], ['cpu', 'load', /total/i], ['gpu', 'temperature', /core/i],
+    ['gpu', 'load', /core/i], ['ram', 'load', /^memory$/i]], pick = {};
+  want.forEach(function (w) {
+    for (var i = 0; i < dev.hws.length; i++) {
+      var h = dev.hws[i], c = null;
+      if (h.kind !== w[0]) continue;
+      for (var j = 0; j < h.sensors.length; j++) {
+        var s = h.sensors[j];
+        if (s.type !== w[1]) continue;
+        if (!c) c = s;
+        if (w[2].test(s.text)) { c = s; break; }
+      }
+      if (c) { pick[c.k] = 1; return; }
+    }
+  });
+  if (!Object.keys(pick).length) allSensors(dev).filter(function (s) { return s.type === 'temperature'; }).slice(0, 4).forEach(function (s) { pick[s.k] = 1; });
+  cfg.sel[dev.id] = treeOrder(dev, pick);
+}
+function allSensors(dev) { var a = []; dev.hws.forEach(function (h) { a = a.concat(h.sensors); }); return a; }
+function treeOrder(dev, set) {
+  var out = [], seen = {};
+  allSensors(dev).forEach(function (s) { if (set[s.k]) { out.push(s.k); seen[s.k] = 1; } });
+  Object.keys(set).forEach(function (k) { if (!seen[k]) out.push(k); });
+  return out;
+}
+
+/* ---------- 3.10: toplam veri (ağ indirme/yükleme, disk okuma/yazma) ----------
+   Kullanıcı sıfırlayana kadar birikir. Seçili her hız sensörü için bir kayıt (cfg'den ayrı saklanır):
+   n: 'net' | 'disk', s: sayımın başladığı an, b: kesinleşen bayt, i: c'den beri geçen bayt, c: başlangıç sayacı,
+   l: son sayaç, lt: sayacın son değiştiği an, t: son ölçüm zamanı.
+   Ara değer hız x süre ile bulunur. Ağda LHM'nin 0,1 GB adımlı sayacının izin verdiği aralıkta tutulur.
+   Disk sayacı 1 GB adımlı, gecikmeli ve birimi (1000/1024) belirsizdir; yalnızca alt sınır olarak kullanılır
+   (uygulama kapalıyken okunan/yazılan veriyi tamamlar). */
+var TKEY = 'lhm-panel-totals', tot = {}, totSaved = 0;
+var BIN = { 'B': 1, 'KB': 1024, 'MB': 1048576, 'GB': 1073741824, 'TB': 1099511627776 };
+try { tot = JSON.parse(localStorage.getItem(TKEY) || 'null') || {}; localStorage.removeItem('lhm-panel-daily'); } catch (e) { tot = {}; }
+function saveTot() { totSaved = Date.now(); try { localStorage.setItem(TKEY, JSON.stringify(tot)); } catch (e) {} }
+// r: önceki kayıt, bps: bayt/sn, C: sayaç (bayt) ya da null, q: sayacın hassasiyeti (bayt)
+function track(r, kind, now, bps, C, q) {
+  if (!r) return { n: kind, s: now, b: 0, i: 0, c: C, l: C, lt: now, t: now };
+  var dt = Math.max(0, (now - r.t) / 1000), disk = kind === 'disk';
+  if (C != null) {
+    // bundan hızlı artış gerçek trafik değildir (ağ 10 Gbit/sn, disk 15 GB/sn)
+    var most = (disk ? 1.5e10 : 1.25e9) * Math.max(0, (now - r.lt) / 1000) + 2 * q;
+    if (r.l == null) { r.b += r.i; r.i = 0; r.c = C; }
+    else if (C < r.l) { r.b += r.i; r.i = 0; r.c = !disk && C <= most ? 0 : C; }   // bilgisayar yeniden başladı
+    else if (C - r.l > most) { r.b += r.i; r.i = 0; r.c = C; }
+    if (C !== r.l) r.lt = now;
+    r.l = C;
+  }
+  if (dt <= 30) r.i += bps * dt;   // daha uzun aralıkta anlık hız yanıltır; sayaç kullanılır
+  if (C != null) r.i = disk ? Math.max(r.i, (C - r.c) * 0.93 - q) : clamp(r.i, Math.max(0, C - r.c - q), C - r.c + q);
+  r.t = now;
+  return r;
+}
+function dirOf(s, kind) {
+  if (kind === 'net') return /download/i.test(s.text) ? 'd' : /upload/i.test(s.text) ? 'u' : '';
+  if (kind === 'disk') return /\bread\b/i.test(s.text) ? 'r' : /\b(write|written)\b/i.test(s.text) ? 'w' : '';
+  return '';
+}
+function trackDev(dev, now) {
+  dev.hws.forEach(function (h) {
+    if (h.kind !== 'net' && h.kind !== 'disk') return;
+    h.sensors.forEach(function (s) {
+      var dir = dirOf(s, h.kind), m = BIN[String(s.unit).replace('/s', '')];
+      if (s.type !== 'throughput' || !dir || !selected(dev.id, s.k)) return;
+      var C = null, q = 0;
+      h.sensors.forEach(function (o) {
+        var om = BIN[o.unit];
+        if (o.type !== 'data' || dirOf(o, h.kind) !== dir || !om || o.v == null) return;
+        C = o.v * om; q = (h.kind === 'disk' ? 1 : 0.1) * om;
+      });
+      if (!own(tot, s.k)) built = null;   // kartta toplam satırı açılsın
+      tot[s.k] = track(tot[s.k], h.kind, now, s.v != null && m ? s.v * m : 0, C, q);
+    });
+  });
+}
+function totOn(k) { return own(tot, k) && (tot[k].n === 'disk' ? cfg.dayD : cfg.day); }
+function resetTot(k) { var r = tot[k], now = Date.now(); r.s = now; r.b = 0; r.i = 0; r.c = r.l; r.lt = now; r.t = now; }
+function totText(k) {
+  var v = tot[k].b + tot[k].i, mb = v / BIN.MB, n = v / BIN.GB, un = ' GB';
+  if (cfg.dayU === 'mb' || (cfg.dayU === 'auto' && mb < 1000)) return (mb < 100 ? mb.toFixed(1).replace('.', ',') : String(Math.round(mb))) + ' MB';
+  if (cfg.dayU === 'auto' && n >= 1000) { n /= 1024; un = ' TB'; }
+  return (n < 100 ? n.toFixed(2) : n.toFixed(1)).replace('.', ',') + un;
+}
+// sayım başlayalı geçen süre: "35 dk", "5 sa 12 dk", 24 saatten sonra "1 gün 3 sa"
+function durText(k) {
+  var m = Math.max(0, Math.floor((Date.now() - tot[k].s) / 60000)), h = Math.floor(m / 60);
+  if (h >= 24) return Math.floor(h / 24) + ' gün ' + (h % 24) + ' sa';
+  return h ? h + ' sa ' + (m % 60) + ' dk' : m + ' dk';
+}
+
+/* ---------- 3.11: 0 olanları gizleme ----------
+   Açılışta 0 olan hemen, sonradan 0'a düşen ZHOLD kadar bekleyip gizlenir (ekran oynayıp durmasın).
+   0'dan çıkan hemen görünür. Bağlantı yokken son durum korunur. Toplamlar gizliyken de sayılır. */
+var zLast = {}, zHid = {}, ZHOLD = 60000;
+function isZero(s) { return /^-?0+([.,]0+)?$/.test(s); }
+// "-": donanım değer vermiyor (duran fan denetimi gibi), 0 sayılır. Duran fan 5 sn'de gizlenir.
+function holdOf(type) { return type === 'fan' || type === 'control' ? 5000 : ZHOLD; }
+function zeroUpd(k, num, now, freeze, hold) {
+  var z = isZero(num) || num === '-';
+  if (!z) zLast[k] = now;
+  if (!freeze) zHid[k] = z && (!zLast[k] || now - zLast[k] >= (hold || ZHOLD));
+}
+function visKeys(id) { return cfg.hideZero ? cfg.sel[id].filter(function (k) { return !zHid[k] || cfg.keep[k]; }) : cfg.sel[id]; }
+
+/* ---------- 3.11: otomatik yedek ----------
+   Her gün ilk veride ayarlar + toplamlar telefonda saklanır (son 14 gün). Geri yüklemeden hemen önceki durum
+   ayrıca tutulur (k: 'pre'). Uygulama telefondan kaldırılırsa yedekler de silinir. */
+var BKEY = 'lhm-panel-backups', BKEEP = 14, baks = [];
+try { baks = JSON.parse(localStorage.getItem(BKEY) || '[]'); if (!Array.isArray(baks)) baks = []; } catch (e) { baks = []; }
+baks = baks.filter(function (b) { return b && b.t && b.cfg && b.cfg.sources && b.tot; });
+function two(n) { return (n < 10 ? '0' : '') + n; }
+function dayOf(t) { var d = new Date(t); return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + d.getFullYear(); }
+function addBak(kind) {
+  var e = { t: Date.now(), k: kind, cfg: JSON.parse(JSON.stringify(cfg)), tot: JSON.parse(JSON.stringify(tot)) }, n = 0;
+  if (kind === 'pre') baks = baks.filter(function (b) { return b.k !== 'pre'; });
+  baks.push(e);
+  for (var i = baks.length - 1; i >= 0; i--) if (baks[i].k === 'auto' && ++n > BKEEP) baks.splice(i, 1);
+  while (baks.length) {   // yer kalmadıysa en eskiler bırakılır
+    try { localStorage.setItem(BKEY, JSON.stringify(baks)); return; } catch (err) { baks.shift(); }
+  }
+}
+function autoBak() {
+  var day = dayOf(Date.now());
+  if (!cfg.sources.length || !Object.keys(live).length) return;
+  for (var i = 0; i < baks.length; i++) if (baks[i].k === 'auto' && dayOf(baks[i].t) === day) return;
+  addBak('auto');
+}
+function restoreBak(t, withTot) {
+  var e = null, k;
+  baks.forEach(function (b) { if (b.t === t) e = b; });
+  if (!e) return false;
+  addBak('pre');
+  e = JSON.parse(JSON.stringify(e));
+  try { localStorage.setItem(KEY, JSON.stringify(e.cfg)); } catch (err) { return false; }
+  cfg = loadCfg();
+  if (withTot) { for (k in e.tot) if (own(e.tot, k)) tot[k] = e.tot[k]; saveTot(); }
+  live = {}; S = {}; errs = {}; miss = {}; fetched = false;
+  save(); applyOpts(); status();
+  return true;
+}
+
+var live = {}, S = {}, errs = {}, miss = {}, fetched = false, busy = false, again = false, timer = null;
+
+/* 3.5: devre dışı bilgisayarlar panelde gösterilmez ve ayarlar kapalıyken hiç sorgulanmaz
+   (ayarlar açıkken sensör listesi görünsün diye sorgulanır) */
+function isOff(id) { return !!cfg.off[String(id).split('#')[0]]; }
+function activeSrcs() { return cfg.sources.filter(function (s) { return !cfg.off[s.id]; }); }
+function pollSrcs() { return setOpen ? cfg.sources.slice() : activeSrcs(); }
+
+function tick() {
+  if (busy) { again = true; return; }
+  clearTimeout(timer); timer = null;
+  var srcs = pollSrcs(), left = srcs.length, nl = {}, ne = {};
+  if (!left) { live = {}; errs = {}; fetched = true; afterData(); return; }
+  busy = true;
+  srcs.forEach(function (src) {
+    get(src.addr, function (err, d) {
+      if (err) ne[src.id] = err;
+      else {
+        try { parse(src, d).forEach(function (dev) { nl[dev.id] = dev; }); }
+        catch (e) { ne[src.id] = 'Veri okunamadı: ' + e.message; }
+      }
+      if (--left === 0) {
+        busy = false; live = nl; errs = ne; fetched = true;
+        afterData();
+        if (again) { again = false; tick(); } else schedule();
+      }
+    });
+  });
+}
+function schedule() {
+  clearTimeout(timer); timer = null;
+  if (!document.hidden && pollSrcs().length) timer = setTimeout(tick, cfg.interval * 1000);
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { clearTimeout(timer); timer = null; saveTot(); }
+  else { tick(); applyDim(); sysUi(true); }   // geri dönünce tam ekranı yeniden uygula
+});
+
+function srcExists(id) { for (var i = 0; i < cfg.sources.length; i++) if (cfg.sources[i].id === id) return true; return false; }
+
+function afterData() {
+  var dirty = false, id;
+  for (id in live) if (own(live, id) && !srcExists(live[id].src)) delete live[id];
+  S = {};
+  for (id in live) {
+    if (!own(live, id)) continue;
+    var dev = live[id];
+    allSensors(dev).forEach(function (s) { S[s.k] = s; });
+    if (cfg.dn[id] !== dev.name) { cfg.dn[id] = dev.name; dirty = true; }
+    if (!cfg.inited[id]) { cfg.inited[id] = 1; autoSelect(dev); dirty = true; built = null; }
+    var keys = cfg.sel[id] || [], kept = [];
+    keys.forEach(function (k) {
+      var s = S[k];
+      if (s) {
+        miss[k] = 0; kept.push(k);
+        zeroUpd(k, s.num, Date.now(), !!(drag || press || menu || moveK), holdOf(s.type));   // kart taşınırken gizlenenler değişmez
+        if (cfg.spark && s.v != null) { var hh = hist[k] || (hist[k] = []); hh.push(s.v); if (hh.length > HN) hh.shift(); }
+        var c = cfg.lbl[k];
+        if (!c || c.l !== s.label || c.u !== s.unit || c.kd !== s.kind) { cfg.lbl[k] = { l: s.label, u: s.unit, kd: s.kind }; dirty = true; }
+      } else if ((miss[k] = (miss[k] || 0) + 1) < 10) kept.push(k);   // donanım gerçekten çıkarıldıysa 10 turda düşer
+      else { delete cfg.lbl[k]; dirty = true; built = null; }
+    });
+    cfg.sel[id] = kept;
+    trackDev(dev, Date.now());
+  }
+  if (Date.now() - totSaved > 30000) saveTot();
+  if (dirty) save();
+  autoBak();
+  status();
+  checkAlarm();
+  if (setOpen) refreshSettings(); else render();
+}
+
+/* Geçmiş grafiği: her seçili sensörün son HN ölçümü (uygulama ekrandayken toplanır) */
+var hist = {}, HN = 90;
+function sparkPts(k, u) {
+  var h = hist[k], i, lo = Infinity, hi = -Infinity;
+  if (!h || h.length < 2) return '';
+  for (i = 0; i < h.length; i++) { if (h[i] < lo) lo = h[i]; if (h[i] > hi) hi = h[i]; }
+  // küçük oynamalar dev dalga gibi görünmesin diye en az bu kadar aralık gösterilir
+  var min = u === '°C' ? 8 : u === '%' ? 20 : Math.max(Math.abs(hi) * 0.2, 0.5);
+  if (hi - lo < min) { var m = (hi + lo) / 2; lo = m - min / 2; hi = m + min / 2; }
+  var out = [], n = h.length, step = 100 / (HN - 1);
+  for (i = 0; i < n; i++) out.push((100 - (n - 1 - i) * step).toFixed(1) + ',' + (96 - (h[i] - lo) / (hi - lo) * 88).toFixed(1));
+  return out.join(' ');
+}
+
+/* Sıcaklık alarmı: seçili bir sıcaklık kırmızı sınırı geçince titreşim (en fazla 30 sn'de bir) */
+var lastBuzz = 0;
+function checkAlarm() {
+  if (!cfg.alarm || document.hidden) return;
+  var hot = false, id;
+  for (id in cfg.sel) if (own(cfg.sel, id) && !isOff(id)) cfg.sel[id].forEach(function (k) { var s = S[k]; if (s && s.unit === '°C' && s.lv === 'h') hot = true; });
+  var now = Date.now();
+  if (hot && now - lastBuzz > 30000) {
+    lastBuzz = now;
+    try { if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {}
+  }
+}
+
+function status() {
+  var act = activeSrcs(), n = act.length, bad = 0;
+  act.forEach(function (s) { if (errs[s.id]) bad++; });
+  $('dot').className = 'dot' + (!fetched || !n ? '' : !bad ? ' ok' : bad === n ? ' bad' : ' part');
+  $('stt').textContent = !n ? '' : !fetched ? 'bağlanıyor…' : (n - bad) + '/' + n + ' bağlı';
+  applyLost();
+}
+
+/* Bağlantı uyarısı: üst çubuk gizliyken bir bilgisayara ulaşılamıyorsa köşede kırmızı işaret */
+function applyLost() {
+  var act = activeSrcs(), n = act.length, bad = 0;
+  act.forEach(function (s) { if (errs[s.id]) bad++; });
+  var on = cfg.warn && fetched && bad > 0 && !hdrOn && !setOpen;
+  $('lost').className = on ? '' : 'hide';
+  if (on) $('lostt').textContent = bad === n ? 'Bağlantı yok' : (n - bad) + '/' + n + ' bağlı';
+}
+
+/* Ekran izi koruması: görüntü dakikada bir birkaç piksel kayar */
+var SHIFTS = [[0, 0], [2, 1], [1, -2], [-2, -1], [-1, 2], [2, -2], [-2, 2], [0, 2], [0, -2]], shiftI = 0;
+function applyShift() {
+  var s = cfg.shift ? SHIFTS[shiftI % SHIFTS.length] : [0, 0];
+  var t = (s[0] || s[1]) ? 'translate(' + s[0] + 'px,' + s[1] + 'px)' : '';
+  ['panel', 'hdr', 'lost'].forEach(function (id) { var e = $(id); e.style.webkitTransform = t; e.style.transform = t; });
+}
+
+/* Karartma: ekranın üstüne yarı saydam siyah katman (dokunmaları engellemez). Ayarlar açıkken kalkar. */
+function dimNow() {
+  if (cfg.dim === 'always') return true;
+  if (cfg.dim !== 'night') return false;
+  var h = new Date().getHours(), a = cfg.dimFrom, b = cfg.dimTo;
+  if (a === b) return false;
+  return a < b ? (h >= a && h < b) : (h >= a || h < b);
+}
+function applyDim() {
+  var e = $('dim');
+  e.className = dimNow() && !setOpen ? '' : 'hide';
+  e.style.opacity = [0, 0.35, 0.55, 0.75][cfg.dimLv] || 0.55;
+}
+
+/* Tam ekran: telefonun saat/pil ve gezinme çubukları gizlenir (Android köprüsü: prompt "lhm:ui:<bayraklar>").
+   Ayarlar açıkken kapatılır ki klavye yazı kutularını örtmesin. 5894 = IMMERSIVE_STICKY | FULLSCREEN |
+   HIDE_NAVIGATION | LAYOUT_STABLE | LAYOUT_FULLSCREEN | LAYOUT_HIDE_NAVIGATION */
+var uiSent = null;
+function sysUi(force) {
+  if (!APP) return;
+  var f = cfg.full && !setOpen ? 5894 : 0;
+  if (f === uiSent && !force) return;
+  uiSent = f;
+  try { window.prompt('lhm:ui:' + f); } catch (e) {}
+}
+setInterval(function () {
+  if (document.hidden) return;
+  shiftI++; applyShift(); applyDim();
+}, 60000);
+
+/* ---------- panel ---------- */
+var built = null;
+var RC = 263.9; // halka çevresi (r = 42)
+
+function devName(id, src) { return cfg.names[id] || cfg.dn[id] || src.addr; }
+function shownDevices() {
+  var out = [];
+  activeSrcs().forEach(function (src) {
+    Object.keys(cfg.sel).filter(function (id) {
+      return (id === src.id || id.indexOf(src.id + '#') === 0) && visKeys(id).length;
+    }).sort().forEach(function (id) {
+      out.push({ id: id, name: devName(id, src), ok: !!live[id], err: errs[src.id], keys: visKeys(id) });
+    });
+  });
+  return out;
+}
+// seçili sensör var ama hepsi 0 olduğu için gizli mi
+function allZero() {
+  return cfg.hideZero && Object.keys(cfg.sel).some(function (id) { return !isOff(id) && cfg.sel[id].length && !visKeys(id).length; });
+}
+function info(k) {
+  var s = S[k], c = cfg.lbl[k] || {};
+  return { label: cfg.ren[k] || (s ? s.label : c.l) || '?', num: s ? s.num : '—', unit: s ? s.unit : (c.u || ''), lv: s ? s.lv : '', r: s ? s.r : null,
+    kind: s ? s.kind : (c.kd || '') };
+}
+/* 3.6: kart görünümündeki donanım simgeleri (24x24 çizgi çizimleri, renk = currentColor) */
+var ICON = {
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="3"/><path d="M15 10h4M15 13h4M5 17v3"/>',
+  ram: '<rect x="2" y="6" width="20" height="10" rx="1.5"/><path d="M6 9.5v3M10 9.5v3M14 9.5v3M18 9.5v3M5 16v3M9 16v3M15 16v3M19 16v3"/>',
+  disk: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="4"/><path d="M12 10h.01M8 17.5h3"/>',
+  net: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/>',
+  mb: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="6" height="6"/><path d="M17 7v3M17 13v4M7 17h6"/>',
+  bat: '<rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10.5v3M5.5 10v4M9 10v4"/>',
+  psu: '<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'
+};
+function iconSvg(kind, sz) {
+  return '<svg class="ki" width="' + Math.round(sz) + '" height="' + Math.round(sz) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[kind] + '</svg>';
+}
+function capOf(num, unit) {
+  var base = unit === '%' ? 3 : unit === 'rpm' ? 4 : 2;
+  return Math.max(num.length, base);
+}
+// verilen genişliğe sığan en büyük yazı boyutu (rakam ≈ 0,6em; birim us oranında küçük)
+function fitW(w, chars, uchars, us) { return w / (0.6 * chars + 0.58 * us * uchars + 0.15); }
+
+function render() {
+  if (drag) return;   // sürükleme sürerken ekran yeniden kurulmaz; bırakınca kurulur
+  var P = $('panel');
+  if (!cfg.sources.length) { built = null; P.innerHTML = ''; return; }
+  var devs = shownDevices();
+  if (!devs.length) {
+    built = null;
+    if (!hdrOn) { hdrOn = true; applyHdr(); autoHide(HIDE_FIRST); }   // sensör yokken durum çubuğu görünsün
+    P.innerHTML = !fetched ? '<div class="msg">Bağlanılıyor…</div>' :
+      '<div class="msg">' + (!activeSrcs().length ? 'Tüm bilgisayarlar panelde gizli.' :
+        allZero() ? 'Seçili sensörlerin hepsi şu anda 0.<br>Değer gelince kendiliğinden görünürler.' :
+        Object.keys(errs).length ? 'Bilgisayarlara ulaşılamıyor.' : 'Gösterilecek sensör seçilmedi.') +
+      '<br><button class="btn pri" data-act="open">Ayarları aç</button></div>';
+    return;
+  }
+  var W = P.clientWidth, H = P.clientHeight;
+  var sig = [cfg.view, W, H, cfg.spark].concat(devs.map(function (d) { return d.id + ':' + (d.ok ? 1 : 0) + ':' + d.name + ':' + d.keys.join(','); })).join('|');
+  if (!built || built.sig !== sig) {
+    var r = cfg.view === 'list' ? buildList(devs, W, H) : cfg.view === 'cols' ? buildCols(devs, W, H) : buildGrid(devs, W, H, cfg.view === 'rings');
+    P.style.overflowY = r.scroll ? 'auto' : 'hidden';
+    P.style.overflowX = r.scrollX ? 'auto' : 'hidden';
+    P.innerHTML = r.html;
+    var els = P.querySelectorAll('[data-i]');
+    for (var i = 0; i < els.length; i++) {
+      var x = r.items[+els[i].getAttribute('data-i')];
+      x.el = els[i];
+      x.n = els[i].querySelector('.n'); x.u = els[i].querySelector('.u');
+      x.b = els[i].querySelector('.rg') || els[i].querySelector('.lb') || els[i].querySelector('.tb i');
+      x.dy = els[i].querySelector('.dy b'); x.dt = null; x.du = els[i].querySelector('.dy span'); x.dut = null;
+      x.ring = !!els[i].querySelector('.rg');
+      x.sp = null; x.pts = null;
+      if (cfg.spark) {
+        els[i].insertAdjacentHTML('afterbegin', '<svg class="spk" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline vector-effect="non-scaling-stroke"/></svg>');
+        x.sp = els[i].querySelector('.spk polyline');
+      }
+      x.t = null; x.ut = null; x.lv = null; x.r = null;
+      var bgc = bgOf(x.k);
+      if (bgc) els[i].style.background = bgc;
+      if (moveK && moveK === x.k && moveD === x.d) els[i].style.boxShadow = 'inset 0 0 0 2px #5AA9FF';
+    }
+    built = { sig: sig, items: r.items };
+  }
+  update();
+}
+
+// Her yenilemede yalnızca değişen yazı, renk ve çubuklar güncellenir
+function update() {
+  var it = built.items;
+  for (var i = 0; i < it.length; i++) {
+    var x = it[i], f = info(x.k);
+    if (f.num.length > x.cap || f.unit.length > x.ucap) { built = null; render(); return; }
+    if (x.t !== f.num) { x.n.textContent = f.num; x.t = f.num; }
+    if (x.ut !== f.unit && x.u) { x.u.textContent = f.unit; x.ut = f.unit; }
+    if (x.dy) { var dt = totText(x.k); if (x.dt !== dt) { x.dy.textContent = dt; x.dt = dt; } }
+    if (x.du) { var du = durText(x.k); if (x.dut !== du) { x.du.textContent = du; x.dut = du; } }
+    if (x.lv !== f.lv) { x.el.className = x.cls + (f.lv ? ' ' + f.lv : ''); x.lv = f.lv; }
+    if (x.b) {
+      var rv = f.r == null ? 0 : Math.round(f.r * 200) / 200;
+      if (x.r !== rv) {
+        x.r = rv;
+        if (x.ring) x.b.setAttribute('stroke-dashoffset', (RC * (1 - rv)).toFixed(1));
+        else { x.b.style.webkitTransform = 'scaleX(' + rv + ')'; x.b.style.transform = 'scaleX(' + rv + ')'; }
+      }
+    }
+    if (x.sp) { var pts = sparkPts(x.k, f.unit); if (pts !== x.pts) { x.sp.setAttribute('points', pts); x.pts = pts; } }
+  }
+}
+function item(items, d, k, cls) {
+  var f = info(k), x = { k: k, d: d.id, cls: cls + (cfg.spark ? ' spkp' : ''), cap: capOf(f.num, f.unit), ucap: Math.max(f.unit.length, 2), f: f };
+  items.push(x);
+  return x;
+}
+function secHead(d, h) {
+  return '<div class="sl" style="height:' + h + 'px">' + esc(d.name) + (d.ok ? '' : ' · bağlantı yok') + '</div>';
+}
+
+// A ve C: kartlar / halkalar. Sütun sayısı, yazıları en büyük yapan değere göre seçilir.
+function buildGrid(devs, W, H, rings) {
+  var LH = devs.length > 1 ? 22 : 0, P = 8, G = 8, SG = 10, maxN = 0, best = null, c, items = [], html = '';
+  devs.forEach(function (d) { if (d.keys.length > maxN) maxN = d.keys.length; });
+  for (c = 1; c <= maxN; c++) {
+    var rows = 0;
+    devs.forEach(function (d) { rows += Math.ceil(d.keys.length / c); });
+    var th0 = (H - 2 * P - devs.length * LH - (devs.length - 1) * SG - (rows - devs.length) * G) / rows;
+    var tw0 = (W - 2 * P - (c - 1) * G) / c;
+    var sc = rings ? Math.min(tw0 * 0.9, th0 * 0.75) : Math.min(th0 * 0.42, tw0 * 0.35);
+    if (!best || sc > best.sc * 1.02) best = { c: c, th: th0, sc: sc };
+  }
+  var minH = rings ? 96 : 52, th = Math.max(best.th, minH), scroll = best.th < minH;
+  c = best.c;
+  var pad = clamp(th * 0.08, 6, 18), lf = clamp(th * 0.11, 11, 22), bh = clamp(th * 0.03, 3, 6);
+  html += '<div style="padding:' + P + 'px">';
+  devs.forEach(function (d, di) {
+    html += '<div class="' + (d.ok ? '' : 'off') + '" style="margin-top:' + (di ? SG : 0) + 'px">' + (LH ? secHead(d, LH) : '');
+    for (var r = 0; r < d.keys.length; r += c) {
+      var rk = d.keys.slice(r, r + c), tw = (W - 2 * P - (rk.length - 1) * G) / rk.length;
+      html += '<div class="row" style="height:' + px(th) + ';margin-top:' + (r ? G : 0) + 'px">';
+      rk.forEach(function (k, j) {
+        var x = item(items, d, k, rings ? 'rt' : 't'), f = x.f, i = items.length - 1, ml = j ? G : 0;
+        if (rings) {
+          var D = Math.max(40, Math.min(tw - 2 * pad, th - 2 * pad - lf * 1.4 - 6));
+          var fs = Math.min(D * 0.28, fitW(D * 0.64, x.cap, f.unit.length, 0.45));
+          html += '<div class="rt" data-i="' + i + '" style="margin-left:' + ml + 'px;padding:' + px(pad) + '">' +
+            '<div class="rw" style="width:' + px(D) + ';height:' + px(D) + '"><svg width="' + Math.round(D) + '" height="' + Math.round(D) + '" viewBox="0 0 100 100">' +
+            '<circle cx="50" cy="50" r="42" fill="none" stroke="#262C34" stroke-width="8"/>' +
+            '<circle class="rg" cx="50" cy="50" r="42" fill="none" stroke-width="8" stroke-dasharray="' + RC + '" stroke-dashoffset="' + RC + '" transform="rotate(-90 50 50)"/></svg>' +
+            '<div class="rv" style="font-size:' + px(fs) + '"><span class="n"></span><span class="u" style="font-size:.45em"></span></div></div>' +
+            '<div class="rl" style="font-size:' + px(lf) + ';margin-top:6px">' + esc(f.label) + '</div></div>';
+        } else {
+          // simge etiket satırının sağında durur; boyu kartla birlikte büyür/küçülür
+          var ic = cfg.icons && own(ICON, f.kind) ? clamp(Math.min(th, tw) * 0.17, 14, 48) : 0;
+          var lr = Math.max(lf * 1.35, ic);
+          var fsH = th - 2 * pad - lr - bh - 6;
+          var iw = tw - 2.4 * pad, fs2 = Math.max(10, Math.min(fsH, fitW(iw, x.cap, f.unit.length, 0.4), 220)), dy = '', side = false;
+          if (totOn(k)) {
+            // geçen süre + toplam: değerin altında, kart çok basıksa sağında (dar kartta yazı küçülür)
+            var df = clamp(iw / 12, 9, lf);
+            side = fsH - df * 1.25 - 2 < 20;   // yalnızca yüksekliğe bakılır
+            var full = !side || iw > df * 24, dw = df * (full ? 12 : 5.7);
+            fs2 = Math.max(10, Math.min(side ? fsH : fsH - df * 1.25 - 2, fitW(side ? iw - dw - 6 : iw, x.cap, f.unit.length, 0.4), 220));
+            dy = '<div class="dy" style="font-size:' + px(df) + '">' + (full ? '<span></span>' : '') + '<b></b></div>';
+          }
+          html += '<div class="t" data-i="' + i + '" style="margin-left:' + ml + 'px;padding:' + px(pad) + ' ' + px(pad * 1.2) + '">' +
+            '<div class="th2" style="height:' + px(lr) + '"><div class="tl" style="font-size:' + px(lf) + '">' + esc(f.label) + '</div>' +
+            (ic ? iconSvg(f.kind, ic) : '') + '</div>' +
+            (side ? '<div class="tvr">' : '') +
+            '<div class="tv" style="font-size:' + px(fs2) + '"><span class="n"></span><span class="u" style="font-size:.4em"></span></div>' +
+            dy + (side ? '</div>' : '') +
+            '<div class="tb" style="height:' + px(bh) + '"><i></i></div></div>';
+        }
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+  return { html: html, items: items, scroll: scroll };
+}
+
+// B: kompakt liste. Satırlar ekranı doldurur; az sensörde yazılar büyür.
+function buildList(devs, W, H) {
+  var LH = devs.length > 1 ? 22 : 0, P = 8, G = 4, SG = 12, N = 0, items = [], html = '';
+  devs.forEach(function (d) { N += d.keys.length; });
+  var rh0 = (H - 2 * P - devs.length * LH - (devs.length - 1) * SG - (N - devs.length) * G) / N;
+  var rh = Math.max(rh0, 38), vf = Math.min(rh * 0.55, 150), lf = clamp(Math.min(rh * 0.26, vf * 0.5), 12, 30), ip = clamp(rh * 0.25, 12, 26);
+  html += '<div style="padding:' + P + 'px">';
+  devs.forEach(function (d, di) {
+    html += '<div class="' + (d.ok ? '' : 'off') + '" style="margin-top:' + (di ? SG : 0) + 'px">' + (LH ? secHead(d, LH) : '');
+    d.keys.forEach(function (k, j) {
+      var x = item(items, d, k, 'li'), f = x.f;
+      var fs = Math.max(11, Math.min(vf, fitW(W * 0.45, x.cap, f.unit.length, 0.5)));
+      html += '<div class="li" data-i="' + (items.length - 1) + '" style="height:' + px(rh) + ';margin-top:' + (j ? G : 0) + 'px;padding:0 ' + px(ip) + '">' +
+        '<i class="lb"></i><span class="ll" style="font-size:' + px(lf) + '">' + esc(f.label) + '</span>' +
+        '<span class="tv" style="font-size:' + px(fs) + '"><span class="n"></span><span class="u" style="font-size:.5em"></span></span></div>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  return { html: html, items: items, scroll: rh0 < 38 };
+}
+
+// D: her cihaz bir sütun. Dar sütunda ad üstte, değer altta durur.
+function buildCols(devs, W, H) {
+  var P = 8, G = 8, nd = devs.length, items = [], html = '';
+  var cw0 = (W - 2 * P - (nd - 1) * G) / nd, cw = Math.max(cw0, 120), ch = H - 2 * P, ip = 10, LH = 24, scroll = false;
+  var stack = cw < 230;
+  html += '<div class="cols" style="padding:' + P + 'px;width:' + px(Math.max(W, nd * cw + (nd - 1) * G + 2 * P)) + '">';
+  devs.forEach(function (d, di) {
+    var n = d.keys.length, rh0 = (ch - 2 * ip - LH) / n, rh = Math.max(rh0, stack ? 46 : 32);
+    if (rh0 < rh) scroll = true;
+    var lf, vf;
+    if (stack) { lf = clamp(rh * 0.2, 10, 15); vf = rh - lf * 1.3 - 8; }
+    else { vf = Math.min(rh * 0.6, 120); lf = clamp(Math.min(rh * 0.3, vf * 0.55), 11, 22); }
+    html += '<div class="col' + (d.ok ? '' : ' off') + '" style="width:' + px(cw) + ';' + (rh0 < rh ? 'min-height' : 'height') + ':' + px(ch) + ';margin-left:' + (di ? G : 0) + 'px;padding:' + ip + 'px">' +
+      '<div class="sl" style="height:' + LH + 'px;flex:none"><span class="dot' + (d.ok ? ' ok' : '') + '" style="margin-top:4px"></span>' + esc(d.name) + '</div>';
+    d.keys.forEach(function (k) {
+      var x = item(items, d, k, 'cr' + (stack ? ' st' : '')), f = x.f;
+      var fs = Math.max(10, Math.min(vf, fitW(stack ? cw - 2 * ip : (cw - 2 * ip) * 0.55, x.cap, f.unit.length, 0.45)));
+      html += '<div class="' + x.cls + '" data-i="' + (items.length - 1) + '" style="height:' + px(rh) + ';flex:none">' +
+        '<span class="cl" style="font-size:' + px(lf) + '">' + esc(f.label) + '</span>' +
+        '<span class="tv" style="font-size:' + px(fs) + '"><span class="n"></span><span class="u" style="font-size:.45em"></span></span></div>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  return { html: html, items: items, scroll: scroll, scrollX: cw0 < 120 };
+}
+
+/* Üst çubuk (bağlı cihaz durumu + ayarlar düğmesi) kendiliğinden gizlenir, sensörler ekranı doldurur.
+   Açılışta ve ayarlardan dönünce 2 sn sonra; dokunarak gösterilince 4 sn sonra gizlenir.
+   Gösterilecek sensör yoksa (bağlanılıyor / hata) çubuk açık kalır. */
+var hdrOn = true, hdrT = null, HIDE_FIRST = 2000, HIDE_AGAIN = 4000;
+function setHdr(on) {
+  if (hdrOn === on) return;
+  hdrOn = on; applyHdr(); built = null; render();
+}
+function autoHide(ms) {
+  clearTimeout(hdrT);
+  hdrT = setTimeout(function () {
+    hdrT = null;
+    if (setOpen) return;
+    if (drag || press || menu || moveK || !shownDevices().length) { autoHide(HIDE_FIRST); return; }   // şimdi uygun değil, sonra tekrar dene
+    setHdr(false);
+  }, ms);
+}
+function showHdr(ms) { setHdr(true); autoHide(ms); }
+
+/* Panele dokununca: çubuk gizliyse gelir (4 sn sonra yine gizlenir), açıksa hemen gizlenir */
+$('panel').addEventListener('click', function (e) {
+  var t = e.target;
+  if (noClick) { noClick = false; return; }   // sürükleme bitişindeki dokunma sayılmaz
+  if (t && t.getAttribute && t.getAttribute('data-act') === 'open') { openSettings(); return; }
+  if (hdrOn) { clearTimeout(hdrT); hdrT = null; if (shownDevices().length) setHdr(false); }
+  else showHdr(HIDE_AGAIN);
+});
+
+/* ---------- basılı tut + sürükle: öğe aynı cihazdaki iki öğenin arasına taşınır (dört görünümde de).
+   Bırakılacak yer mavi çizgiyle gösterilir; diğer öğeler sırayla kayar. ---------- */
+var press = null, drag = null, noClick = false, HOLD = 450;
+function pt(e) {
+  var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+  return { x: t.clientX, y: t.clientY };
+}
+function itemOf(el) {
+  var P = $('panel');
+  while (el && el !== P) {
+    if (el.getAttribute && el.getAttribute('data-i') != null) return built ? built.items[+el.getAttribute('data-i')] : null;
+    el = el.parentNode;
+  }
+  return null;
+}
+function cancelPress() { if (press) { clearTimeout(press.t); press = null; } }
+function onDown(e) {
+  if (drag || menu || (e.type === 'mousedown' && e.button !== 0) || (e.touches && e.touches.length > 1)) return;
+  var x = itemOf(e.target), p = pt(e);
+  if (moveK) {
+    // taşıma modu: işaretli kart basılı tutmadan hemen sürüklenir; başka yere dokunmak modu kapatır
+    if (x && x.k === moveK && x.d === moveD) {
+      var sw = moveMode === 'swap';
+      cancelPress(); moveK = null; tip('');
+      x.el.style.boxShadow = '';
+      startDrag({ x: x, sx: p.x, sy: p.y, swap: sw });
+      if (!drag) { built = null; render(); tipFor('Yeri değişecek başka kart yok', 2500); }
+    } else if (moveMode === 'swap' && x && x.d === moveD) {
+      // yer değiştirme modunda başka bir karta dokunmak: ikisinin yeri değişir
+      swapKeys(moveD, moveK, x.k); endMove();
+      noClick = true; setTimeout(function () { noClick = false; }, 600);
+    } else { endMove(); noClick = true; setTimeout(function () { noClick = false; }, 600); }
+    return;
+  }
+  if (!x) return;
+  cancelPress();
+  press = { x: x, sx: p.x, sy: p.y };
+  press.t = setTimeout(function () { var pr = press; press = null; openMenu(pr); }, HOLD);
+}
+
+/* 3.7: basılı tutunca menü: Taşı / Arka plan rengi / Vazgeç.
+   Menü açıldığında parmak kaldırılmadan sürüklenirse menü kapanır ve taşıma doğrudan başlar. */
+var menu = null, moveK = null, moveD = null, moveMode = 'move', tipT = null;
+// iki öğenin yeri birbiriyle değişir (3.1'deki eski davranış)
+function swapKeys(d, a, b) {
+  var list = (cfg.sel[d] || []).slice(), i = list.indexOf(a), j = list.indexOf(b);
+  if (i < 0 || j < 0 || i === j) return;
+  list[i] = b; list[j] = a; cfg.sel[d] = list; save(); built = null;
+}
+// Arka plan renkleri: hepsi koyu ve düşük doygunlukta; beyaz, turuncu ve kırmızı değerler okunaklı kalır
+var BGS = [['', 'Varsayılan', '#171B20'], ['blue', 'Mavi', '#1B2A40'], ['green', 'Yeşil', '#183026'], ['purple', 'Mor', '#2A2040'],
+  ['teal', 'Turkuaz', '#15313A'], ['olive', 'Zeytin', '#2C2B1B'], ['plum', 'Erik', '#30202E'], ['slate', 'Gri', '#262C36']];
+function bgOf(k) {
+  var c = cfg.bg[k];
+  if (!c) return '';
+  for (var i = 1; i < BGS.length; i++) if (BGS[i][0] === c) return BGS[i][2];
+  return '';
+}
+function tip(msg) { clearTimeout(tipT); var e = $('tip'); e.textContent = msg; e.className = msg ? '' : 'hide'; }
+function tipFor(msg, ms) { tip(msg); tipT = setTimeout(function () { tip(''); }, ms); }
+function openMenu(pr) {
+  if (!built || built.items.indexOf(pr.x) < 0) return;
+  menu = { k: pr.x.k, d: pr.x.d, pr: pr, hold: true, relT: 0 };
+  noClick = true;
+  try { if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
+  showMenu('main');
+}
+function showMenu(mode) {
+  var f = info(menu.k), h = '<div class="pmb"><div class="pmt">' + esc(f.label) + '</div>';
+  if (mode === 'main') {
+    h += '<button class="btn pri" data-pm="move">Taşı (araya koy)</button><button class="btn" data-pm="swap">Yer değiştir</button>' +
+      '<button class="btn" data-pm="color">Arka plan rengi</button>' +
+      (cfg.hideZero ? '<button class="btn" data-pm="keep">' + (cfg.keep[menu.k] ? '✓ ' : '') + '0 olsa da göster</button>' : '') +
+      (cfg.view === 'cards' && totOn(menu.k) ? '<button class="btn" data-pm="reset">Toplamı sıfırla</button>' : '') +
+      '<button class="btn" data-pm="close">Vazgeç</button>';
+  } else if (mode === 'reset') {
+    h += '<div class="note">' + esc(durText(menu.k) + ' içindeki ' + totText(menu.k)) + ' silinip sayım baştan başlasın mı?</div>' +
+      '<button class="btn dng" data-pm="resetok">Sıfırla</button><button class="btn" data-pm="close">Vazgeç</button>';
+  } else {
+    var cur = cfg.bg[menu.k] || '', num = f.num + (f.unit === '°C' ? '°' : f.unit === '%' ? '%' : '');
+    h += '<div class="sws">';
+    BGS.forEach(function (b) {
+      h += '<div class="swc"><button class="sw' + (cur === b[0] ? ' on' : '') + '" data-pm="bg" data-v="' + b[0] + '" style="background:' + b[2] + '">' +
+        '<span class="swn">' + esc(num) + '</span><small>' + esc(b[1]) + '</small></button></div>';
+    });
+    h += '</div><button class="btn" data-pm="close">Kapat</button>';
+  }
+  $('pm').innerHTML = h + '</div>';
+  $('pm').className = '';
+}
+function closeMenu() { menu = null; $('pm').className = 'hide'; $('pm').innerHTML = ''; }
+function startMove(k, d, mode) {
+  moveK = k; moveD = d; moveMode = mode || 'move'; built = null; render();
+  tip(moveMode === 'swap' ? 'Yerini değiştireceğiniz karta dokunun ya da kartı onun üstüne sürükleyin' :
+    'Kartı basılı tutmadan sürükleyip yeni yerine bırakın');
+}
+function endMove() { if (!moveK) return; moveK = null; moveD = null; tip(''); built = null; render(); }
+$('pm').addEventListener('click', function (e) {
+  if (!menu || menu.hold || Date.now() - menu.relT < 350) return;   // parmağı kaldırırken oluşan dokunma sayılmaz
+  var t = e.target;
+  while (t && t !== this && !(t.getAttribute && t.getAttribute('data-pm'))) t = t.parentNode;
+  if (!t || t === this) { closeMenu(); return; }   // boş alana dokunmak menüyü kapatır
+  var a = t.getAttribute('data-pm'), k = menu.k, d = menu.d;
+  if (a === 'close') closeMenu();
+  else if (a === 'color') showMenu('color');
+  else if (a === 'keep') {
+    if (cfg.keep[k]) delete cfg.keep[k]; else cfg.keep[k] = 1;
+    save(); closeMenu(); built = null; render();
+    tipFor(cfg.keep[k] ? '0 olsa da gösterilecek' : '0 olunca gizlenecek', 2500);
+  }
+  else if (a === 'reset') showMenu('reset');
+  else if (a === 'resetok') { resetTot(k); saveTot(); closeMenu(); built = null; render(); }
+  else if (a === 'move') { closeMenu(); startMove(k, d, 'move'); }
+  else if (a === 'swap') { closeMenu(); startMove(k, d, 'swap'); }
+  else if (a === 'bg') {
+    var v = t.getAttribute('data-v');
+    if (v) cfg.bg[k] = v; else delete cfg.bg[k];
+    save(); closeMenu(); built = null; render();
+  }
+});
+function startDrag(pr) {
+  var x = pr.x;
+  if (!built || built.items.indexOf(x) < 0) return;
+  var peers = [], all = [];
+  built.items.forEach(function (o) { if (o.d === x.d) all.push(o.el.getBoundingClientRect()); });
+  built.items.forEach(function (o) {
+    if (o.d !== x.d || o === x) return;
+    var r0 = o.el.getBoundingClientRect(), same = 0;
+    // aynı satırda başka öğe varsa (kart/halka ızgarası) sola/sağa, yoksa (liste/sütun) üste/alta konur
+    all.forEach(function (q) { if (Math.abs(q.top - r0.top) < 3) same++; });
+    peers.push({ o: o, r: r0, hz: same > 1 });
+  });
+  if (!peers.length) return;   // tek öğe: taşınacak yer yok
+  var r = x.el.getBoundingClientRect(), g = x.el.cloneNode(true);
+  g.removeAttribute('data-i');
+  g.className += ' ghost';
+  g.style.position = 'fixed'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+  g.style.width = r.width + 'px'; g.style.height = r.height + 'px'; g.style.margin = '0';
+  document.body.appendChild(g);
+  x.el.style.opacity = '.3';
+  var mk = document.createElement('div');
+  mk.id = 'ins'; mk.style.display = 'none';
+  document.body.appendChild(mk);
+  if (pr.swap) { mk.style.background = 'transparent'; mk.style.border = '3px solid #5AA9FF'; mk.style.borderRadius = '12px'; }
+  drag = { x: x, g: g, mk: mk, sx: pr.sx, sy: pr.sy, peers: peers, ins: null, swap: !!pr.swap };
+  noClick = true;
+  try { if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
+}
+function onMove(e) {
+  if (menu && menu.hold) {
+    // menü açıkken parmak kaldırılmadan sürüklenirse: menü kapanır, taşıma başlar
+    var mp = pt(e);
+    if (Math.abs(mp.x - menu.pr.sx) > 12 || Math.abs(mp.y - menu.pr.sy) > 12) { var pr = menu.pr; closeMenu(); startDrag(pr); }
+    if (!drag) return;
+  }
+  if (press) {
+    var q = pt(e);
+    if (Math.abs(q.x - press.sx) > 10 || Math.abs(q.y - press.sy) > 10) cancelPress();   // kaydırma: sürükleme değil
+    return;
+  }
+  if (!drag) return;
+  if (e.cancelable) e.preventDefault();
+  var p = pt(e), tr = 'translate(' + (p.x - drag.sx) + 'px,' + (p.y - drag.sy) + 'px) scale(.9)';
+  drag.g.style.webkitTransform = tr; drag.g.style.transform = tr;
+  // parmağa en yakın öğe bulunur; parmak onun ilk yarısındaysa önüne, ikinci yarısındaysa arkasına konur
+  var best = null, bd = 1e9;
+  for (var i = 0; i < drag.peers.length; i++) {
+    var b = drag.peers[i].r;
+    var dx = p.x < b.left ? b.left - p.x : p.x > b.right ? p.x - b.right : 0;
+    var dy = p.y < b.top ? b.top - p.y : p.y > b.bottom ? p.y - b.bottom : 0;
+    var dd = dx * dx + dy * dy;
+    if (dd < bd) { bd = dd; best = drag.peers[i]; }
+  }
+  var ins = null;
+  if (best && bd < 80 * 80 && drag.swap) {
+    // yer değiştirme: hedef kartın çevresi mavi çerçeveyle işaretlenir
+    var rs = best.r, ms = drag.mk.style;
+    ms.left = (rs.left - 3) + 'px'; ms.top = (rs.top - 3) + 'px'; ms.width = (rs.width + 6) + 'px'; ms.height = (rs.height + 6) + 'px';
+    ms.display = 'block';
+    drag.ins = { o: best.o, swap: true };
+    return;
+  }
+  if (best && bd < 80 * 80 && !drag.swap) {
+    var r = best.r;
+    ins = { o: best.o, after: best.hz ? p.x > (r.left + r.right) / 2 : p.y > (r.top + r.bottom) / 2 };
+    var m = drag.mk.style, T = 4;
+    if (best.hz) { m.left = ((ins.after ? r.right : r.left) - T / 2 + (ins.after ? 4 : -4)) + 'px'; m.top = r.top + 'px'; m.width = T + 'px'; m.height = r.height + 'px'; }
+    else { m.top = ((ins.after ? r.bottom : r.top) - T / 2 + (ins.after ? 2 : -2)) + 'px'; m.left = r.left + 'px'; m.height = T + 'px'; m.width = r.width + 'px'; }
+    m.display = 'block';
+  } else drag.mk.style.display = 'none';
+  drag.ins = ins;
+}
+function onUp(e, cancel) {
+  cancelPress();
+  if (menu && menu.hold) {   // menü açık kalır; seçim parmak kalktıktan sonra yapılır
+    menu.hold = false; menu.relT = Date.now();
+    setTimeout(function () { noClick = false; }, 400);
+    return;
+  }
+  if (!drag) return;
+  var d = drag;
+  drag = null;
+  if (d.g.parentNode) d.g.parentNode.removeChild(d.g);
+  if (d.mk.parentNode) d.mk.parentNode.removeChild(d.mk);
+  d.x.el.style.opacity = '';
+  if (d.ins && d.ins.swap && !cancel) swapKeys(d.x.d, d.x.k, d.ins.o.k);
+  else if (d.ins && !cancel) {
+    // sürüklenen öğe listeden çıkarılır, hedefin önüne/arkasına yerleştirilir (diğerleri kayar)
+    var list = (cfg.sel[d.x.d] || []).slice(), a = list.indexOf(d.x.k);
+    if (a >= 0) {
+      list.splice(a, 1);
+      var b = list.indexOf(d.ins.o.k);
+      if (b >= 0) {
+        list.splice(d.ins.after ? b + 1 : b, 0, d.x.k);
+        if (list.join('\n') !== cfg.sel[d.x.d].join('\n')) { cfg.sel[d.x.d] = list; save(); built = null; }
+      }
+    }
+  }
+  setTimeout(function () { noClick = false; }, 400);
+  render();
+}
+(function () {
+  var P = $('panel'), np = { passive: false };
+  P.addEventListener('touchstart', onDown, np);
+  P.addEventListener('touchmove', onMove, np);
+  P.addEventListener('touchend', function (e) { onUp(e, false); }, np);
+  P.addEventListener('touchcancel', function (e) { onUp(e, true); }, np);
+  P.addEventListener('mousedown', onDown);
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', function (e) { onUp(e, false); });
+  P.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+})();
+function applyHdr() { document.body.className = hdrOn ? '' : 'nohdr'; applyLost(); }
+var rq = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rq);
+  rq = setTimeout(function () { if (!setOpen) render(); }, 120);
+});
+
+/* ---------- ayarlar ekranı ---------- */
+var setOpen = false, expanded = {}, hwOpen = {}, delArm = null, resArm = false, bakOpen = false, bakArm = 0, keepOpen = false, setSig = '', valEls = [];
+var VIEWS = [['cards', 'Kart'], ['list', 'Liste'], ['rings', 'Halka'], ['cols', 'Sütun']];
+var IVS = [1, 2, 5, 10];
+var PEN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+
+function openSettings() {
+  if (menu) closeMenu();
+  if (moveK) { moveK = null; moveD = null; tip(''); }
+  setOpen = true; $('set').className = ''; $('back').style.visibility = cfg.sources.length ? 'visible' : 'hidden';
+  applyLost(); applyDim(); sysUi(); buildSettings();
+  if (cfg.sources.length > activeSrcs().length) tick();   // gizli bilgisayarların sensör listesi de gelsin
+}
+function closeSettings() {
+  if (!cfg.sources.length) return;
+  setOpen = false; delArm = null; resArm = false; bakArm = 0; $('set').className = 'hide'; built = null;
+  hdrOn = true; applyHdr(); applyDim(); sysUi(); render(); autoHide(HIDE_FIRST);
+}
+$('gear').addEventListener('click', openSettings);
+$('back').addEventListener('click', closeSettings);
+
+function settingsSig() {
+  return cfg.sources.map(function (s) {
+    var ids = Object.keys(live).filter(function (id) { return live[id].src === s.id; }).sort();
+    return s.id + ':' + s.addr + ':' + (errs[s.id] || '') + ':' + ids.map(function (id) { return id + '=' + allSensors(live[id]).length; }).join(',');
+  }).join('|') + '|' + fetched + '|' + baks.length;
+}
+function refreshSettings() {
+  var a = document.activeElement;
+  if (settingsSig() !== setSig && !(a && a.tagName === 'INPUT' && a.type === 'text')) { buildSettings(); return; }
+  for (var i = 0; i < valEls.length; i++) {
+    var e = valEls[i], s = S[e.getAttribute('data-v')], t = s ? s.num + (s.unit ? ' ' + s.unit : '') : '—';
+    if (e.textContent !== t) e.textContent = t;
+  }
+}
+function selected(devId, k) { return (cfg.sel[devId] || []).indexOf(k) >= 0; }
+
+function buildSettings() {
+  var sb = $('sb'), top = $('set').scrollTop, h = '';
+  setSig = settingsSig();
+  $('back').style.visibility = cfg.sources.length ? 'visible' : 'hidden';
+  if (!cfg.sources.length) {
+    h += '<div class="intro"><b>Hoş geldiniz.</b> Bilgisayarda LibreHardwareMonitor\'ı açın ve <b>Options → Remote Web Server → Run</b> seçeneğini etkinleştirin. ' +
+      'Sonra bilgisayarın yerel IP adresini aşağıya yazın (ör. 192.168.1.10). Telefon aynı Wi-Fi ağında olmalı.</div>';
+  }
+  h += '<div class="cap">GÖRÜNÜM</div><div class="seg">';
+  VIEWS.forEach(function (v) { h += '<button data-act="view" data-v="' + v[0] + '"' + (cfg.view === v[0] ? ' class="on"' : '') + '>' + v[1] + '</button>'; });
+  h += '</div><div class="cap">YENİLEME SIKLIĞI</div><div class="seg">';
+  IVS.forEach(function (v) { h += '<button data-act="iv" data-v="' + v + '"' + (cfg.interval === v ? ' class="on"' : '') + '>' + v + ' sn</button>'; });
+  h += '</div>';
+
+  h += '<div class="cap">CİHAZLAR VE SENSÖRLER</div>';
+  cfg.sources.forEach(function (src) {
+    var ids = Object.keys(live).filter(function (id) { return live[id].src === src.id; }).sort();
+    var nsel = 0;
+    Object.keys(cfg.sel).forEach(function (id) { if (id === src.id || id.indexOf(src.id + '#') === 0) nsel += cfg.sel[id].length; });
+    var st = errs[src.id] ? 'bad' : ids.length ? 'ok' : '', hid = !!cfg.off[src.id];
+    h += '<div class="card"><div class="ch' + (hid ? ' off' : '') + '"><span class="dot ' + st + '"></span><div class="cn"><b>' + esc(devName(src.id, src)) + '</b><small>' +
+      esc(src.addr) + ' · ' + (hid ? 'panelde gizli' : nsel + ' sensör seçili') + '</small></div>' +
+      '<button class="btn" data-act="exp" data-s="' + src.id + '">' + (expanded[src.id] ? 'Kapat' : 'Sensörler') + '</button>' +
+      '<button class="btn dng" data-act="del" data-s="' + src.id + '">' + (delArm === src.id ? 'Emin misiniz?' : 'Sil') + '</button></div>' +
+      '<label class="opt"><input type="checkbox" data-vis="' + src.id + '"' + (hid ? '' : ' checked') + '><span class="ol">Panelde göster' +
+      '<small>' + (hid ? 'Kapalı: bu bilgisayar panelde görünmez, sorgulanmaz, uyarı vermez.' : 'Kapatırsanız bu bilgisayar panelden kalkar; ayarları silinmez.') + '</small></span></label>';
+    if (errs[src.id]) h += '<div class="er">' + esc(errs[src.id]) + '</div>';
+    if (expanded[src.id]) {
+      if (!ids.length) h += '<div class="er" style="color:#8E97A3">' + (fetched ? 'Sensör listesi için bağlantı gerekli.' : 'Bağlanılıyor…') + '</div>';
+      ids.forEach(function (id) {
+        var dev = live[id];
+        h += '<div class="nm"><span>Görünen ad</span><input type="text" data-act="name" data-d="' + id + '" value="' + esc(cfg.names[id] || '') + '" placeholder="' + esc(dev.name) + '"></div>';
+        dev.hws.forEach(function (hw) {
+          var c = 0, open = hwOpen[hw.k];
+          hw.sensors.forEach(function (s) { if (selected(id, s.k)) c++; });
+          h += '<button class="hw" data-act="hw" data-k="' + esc(hw.k) + '"><span class="hn">' + esc(hw.title + (hw.title !== hw.name ? ' · ' + hw.name : '')) + '</span>' +
+            '<small>' + (c ? c + ' seçili · ' : '') + hw.sensors.length + '</small>' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E97A3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg></button>';
+          if (!open) return;
+          hw.sensors.forEach(function (s) {
+            var nm = cfg.ren[s.k] || s.label;
+            h += '<div class="sr"><label><input type="checkbox" data-d="' + id + '" data-k="' + esc(s.k) + '"' + (selected(id, s.k) ? ' checked' : '') + '>' +
+              '<span class="sn">' + esc(nm) + '</span><span class="sv" data-v="' + esc(s.k) + '">' + esc(s.num + (s.unit ? ' ' + s.unit : '')) + '</span></label>' +
+              '<button class="ren" data-act="ren" data-k="' + esc(s.k) + '" aria-label="Yeniden adlandır">' + PEN + '</button></div>';
+          });
+        });
+      });
+    }
+    h += '</div>';
+  });
+  h += '<div class="add"><input type="text" id="addr" placeholder="IP adresi, ör. 192.168.1.10" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<button class="btn pri" data-act="add">Ekle</button></div>';
+  h += '<button class="btn wide" data-act="disc">' + (disc && disc.run ? 'Aramayı durdur' : 'Bilgisayarı ağda ara') + '</button>';
+  if (disc) {
+    h += '<div class="note" id="dst">' + esc(disc.msg) + '</div>';
+    disc.found.forEach(function (f) {
+      h += '<div class="card" style="margin-top:8px"><div class="ch"><span class="dot ok"></span><div class="cn"><b>' + esc(f.n) + '</b><small>' + esc(f.a) + '</small></div>' +
+        '<button class="btn pri" data-act="dadd" data-a="' + esc(f.a) + '">Ekle</button></div></div>';
+    });
+  }
+
+  h += '<div class="cap">EKRAN</div><div class="card">';
+  h += optRow('full', 'Tam ekran', 'Telefonun saat/pil ve alt gezinme çubuklarını da gizler. Kısa süreliğine görmek için ekranın kenarından kaydırın.');
+  h += optRow('warn', 'Bağlantı kopunca uyarı', 'Üst çubuk gizliyken bir bilgisayara ulaşılamazsa köşede kırmızı uyarı çıkar.');
+  h += optRow('shift', 'Ekran izi koruması', 'Görüntü dakikada bir birkaç piksel kayar; sabit yazılar ekrana iz bırakmaz.');
+  h += optRow('hideZero', 'Değeri 0 olanları gizle', 'Tüm görünümlerde. Değer gelince hemen geri çıkar; yeniden 0\'a düşerse 1 dakika, duran fan 5 saniye sonra gizlenir. Toplamlar gizliyken de sayılır.');
+  if (cfg.hideZero) h += keepList();
+  h += optRow('icons', 'Kartlarda donanım simgesi', 'Kart görünümünde CPU, GPU, RAM, disk, ağ gibi sensörlerin köşesinde küçük simge.');
+  h += optRow('spark', 'Geçmiş grafiği', 'Her sensörün arkasında son ' + Math.max(1, Math.round(HN * cfg.interval / 60)) + ' dakikanın çizgisi.');
+  h += '</div>';
+
+  h += '<div class="cap">TOPLAM VERİ</div><div class="card">' +
+    optRow('day', 'Ağ kartlarında toplam', 'Kart görünümünde indirme ve yükleme hızı kartlarında toplam veri ve sayım başlayalı geçen süre.') +
+    optRow('dayD', 'Disk kartlarında toplam', 'Kart görünümünde okuma ve yazma hızı kartlarında toplam veri ve sayım başlayalı geçen süre.') + '</div>' +
+    '<div class="lb2">Toplamın birimi</div>' + seg('dayU', [['auto', 'Otomatik'], ['mb', 'MB'], ['gb', 'GB']]) +
+    '<button class="btn wide dng" data-act="totres">' + (resArm ? 'Emin misiniz? Hepsi sıfırlanacak' : 'Tüm toplamları sıfırla') + '</button>' +
+    '<div class="note">Toplamlar siz sıfırlayana kadar birikir. Tek kartı sıfırlamak için karta basılı tutup "Toplamı sıfırla"yı seçin.</div>';
+
+  h += '<div class="cap">KARARTMA</div>' + seg('dim', [['off', 'Kapalı'], ['always', 'Her zaman'], ['night', 'Belirli saatlerde']]);
+  if (cfg.dim !== 'off') {
+    h += '<div class="lb2">Koyuluk</div>' + seg('dimLv', [[1, 'Hafif'], [2, 'Orta'], [3, 'Koyu']]);
+    if (cfg.dim === 'night') h += '<div class="hrs">' + hourSel('dimFrom') + 'ile' + hourSel('dimTo') + 'arası</div>';
+  }
+
+  h += '<div class="cap">SICAKLIK</div>';
+  h += '<div class="lb2">Turuncu (uyarı) sınırı</div>' + seg('tw', TWS.map(function (v) { return [v, v + '°']; }));
+  h += '<div class="lb2">Kırmızı (kritik) sınırı</div>' + seg('th', THS.map(function (v) { return [v, v + '°']; }));
+  h += '<div class="card" style="margin-top:10px">' + optRow('alarm', 'Kritikte titret', 'Seçili bir sıcaklık kırmızı sınırı geçince telefon titrer (en fazla 30 saniyede bir).') + '</div>';
+
+  h += '<div class="cap">YEDEK</div><button class="btn wide" style="margin-top:0!important" data-act="baks">' + (bakOpen ? 'Yedekleri kapat' : 'Otomatik yedekten geri yükle (' + baks.length + ')') + '</button>';
+  if (bakOpen) baks.slice().reverse().forEach(function (b) {
+    var n = 0, d = new Date(b.t), id;
+    for (id in b.cfg.sel) if (own(b.cfg.sel, id)) n += b.cfg.sel[id].length;
+    h += '<div class="card" style="margin-top:8px"><div class="ch"><div class="cn"><b>' + dayOf(b.t) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + '</b><small>' +
+      (b.k === 'pre' ? 'Geri yüklemeden önceki durum · ' : '') + b.cfg.sources.length + ' bilgisayar · ' + n + ' sensör</small></div>' +
+      '<button class="btn" data-act="bak" data-t="' + b.t + '">' + (bakArm === b.t ? 'Vazgeç' : 'Geri yükle') + '</button></div>' +
+      (bakArm === b.t ? '<div style="padding:0 14px 12px"><button class="btn wide pri" data-act="bakgo" data-t="' + b.t + '">Yalnızca ayarlar</button>' +
+        '<button class="btn wide" data-act="bakgo" data-t="' + b.t + '" data-tot="1">Ayarlar ve toplamlar</button></div>' : '') + '</div>';
+  });
+  h += '<div class="note">Ayarlar ve toplamlar her gün kendiliğinden yedeklenir, son 14 gün saklanır. Yedekler telefonda, uygulamanın içinde durur; uygulamayı kaldırırsanız onlar da silinir.</div>';
+
+  h += '<div class="note">Port yazmazsanız 8085 kullanılır. Üst çubuk 2 saniye sonra kendiliğinden gizlenir; geri getirmek için panele dokunun. Bir öğeye basılı tutunca menü açılır: "Taşı" ile öğeyi sürükleyip mavi çizginin gösterdiği yere (iki öğenin arasına) bırakın, "Yer değiştir" ile başka bir öğeye dokunarak ya da üstüne sürükleyerek ikisinin yerini değiştirin, "Arka plan rengi" ile kartın rengini seçin. Menü açılınca parmağınızı kaldırmadan sürüklerseniz taşıma hemen başlar. Ekran, uygulama açıkken kapanmaz.</div>';
+  h += '<div class="note">LHM Panel 3.12</div>';
+  sb.innerHTML = h;
+  valEls = [];
+  var vs = sb.querySelectorAll('[data-v]');
+  for (var i = 0; i < vs.length; i++) if (vs[i].tagName === 'SPAN') valEls.push(vs[i]);
+  $('set').scrollTop = top;
+}
+
+// 3.12: seçili sensörlerden 0 olsa da gösterilecekler
+function keepList() {
+  var n = 0, h = '', src = {}, id;
+  cfg.sources.forEach(function (s) { src[s.id] = s; });
+  for (id in cfg.sel) if (own(cfg.sel, id) && cfg.sel[id].length) {
+    if (!src[id.split('#')[0]]) continue;
+    h += '<div class="opt" style="min-height:36px;color:#8E97A3;font-size:12px">' + esc(devName(id, src[id.split('#')[0]])) + '</div>';
+    cfg.sel[id].forEach(function (k) {
+      var f = info(k);
+      if (cfg.keep[k]) n++;
+      h += '<div class="sr" style="padding-right:14px"><label><input type="checkbox" data-keep="' + esc(k) + '"' + (cfg.keep[k] ? ' checked' : '') + '>' +
+        '<span class="sn">' + esc(f.label) + '</span><span class="sv" data-v="' + esc(k) + '">' + esc(f.num + (f.unit ? ' ' + f.unit : '')) + '</span></label></div>';
+    });
+  }
+  return '<button class="hw" data-act="keeps"><span class="hn">0 olsa da gösterilecekler</span><small>' + n + ' seçili</small>' +
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E97A3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+    (keepOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg></button>' + (keepOpen ? h : '');
+}
+function optRow(o, title, sub) {
+  return '<label class="opt"><input type="checkbox" data-o="' + o + '"' + (cfg[o] ? ' checked' : '') + '><span class="ol">' + esc(title) +
+    (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>';
+}
+function seg(o, list) {
+  var h = '<div class="seg">';
+  list.forEach(function (v) { h += '<button data-act="set" data-o="' + o + '" data-v="' + v[0] + '"' + (String(cfg[o]) === String(v[0]) ? ' class="on"' : '') + '>' + esc(v[1]) + '</button>'; });
+  return h + '</div>';
+}
+function hourSel(o) {
+  var h = '<select data-o="' + o + '">';
+  for (var i = 0; i < 24; i++) h += '<option value="' + i + '"' + (cfg[o] === i ? ' selected' : '') + '>' + (i < 10 ? '0' : '') + i + ':00</option>';
+  return h + '</select>';
+}
+// Bir seçenek değişince ekrana uygulanır
+function applyOpts() { built = null; applyShift(); applyDim(); applyLost(); sysUi(); }
+
+function newId() { return Math.random().toString(36).slice(2, 7); }
+function addAddr(a) {
+  var id; do { id = newId(); } while (srcExists(id));
+  cfg.sources.push({ id: id, addr: a.replace(/^https?:\/\//i, '').replace(/\/+$/, '') });
+  expanded[id] = true; save(); buildSettings(); tick();
+}
+function addSource() {
+  var inp = $('addr'), a = inp.value.trim();
+  if (!a) { inp.focus(); return; }
+  addAddr(a);
+}
+
+/* ---------- ağda arama: aynı Wi-Fi'daki LHM'leri (8085 portu) bulur ---------- */
+var disc = null;
+function discPrefixes() {
+  var out = [], v = (($('addr') && $('addr').value) || '').trim(), m;
+  function add(p) { if (p && out.indexOf(p) < 0) out.push(p); }
+  m = v.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})(\.\d*)?$/);   // kutuya "192.168.5" yazıldıysa o ağ
+  if (m) add(m[1]);
+  cfg.sources.forEach(function (s) { var q = String(s.addr).match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}/); if (q) add(q[1]); });
+  if (!out.length) { add('192.168.1'); add('192.168.0'); }   // en yaygın ev ağları
+  return out.slice(0, 3);
+}
+function probe(a, cb) {
+  var x = new XMLHttpRequest(), fin = false;
+  function done(n) { if (!fin) { fin = true; cb(n); } }
+  try { x.open('GET', 'http://' + a + ':8085/data.json', true); } catch (e) { done(null); return; }
+  x.timeout = 2500;
+  x.onload = function () {
+    var n = null;
+    if (x.status === 200) { try { var j = JSON.parse(x.responseText); if (j && j.Children) n = String((j.Children[0] && j.Children[0].Text) || a); } catch (e) {} }
+    done(n);
+  };
+  x.onerror = x.ontimeout = x.onabort = function () { done(null); };
+  try { x.send(); } catch (e) { done(null); }
+}
+function discRebuild() {   // yazı yazılırken ayarlar ekranı baştan kurulmaz
+  var a = document.activeElement;
+  if (setOpen && !(a && a.tagName === 'INPUT' && a.type === 'text')) buildSettings();
+}
+function startDisc() {
+  var ps = discPrefixes(), q = [], have = {}, act = 0, i;
+  cfg.sources.forEach(function (s) { have[String(s.addr).replace(/:8085$/, '')] = 1; });
+  ps.forEach(function (p) { for (var h = 1; h < 255; h++) q.push(p + '.' + h); });
+  var d = disc = { run: true, total: q.length, done: 0, found: [], msg: '' };
+  function upd() {
+    d.msg = 'Aranıyor: ' + ps.join('.x, ') + '.x  (' + d.done + '/' + d.total + ')' + (d.found.length ? ' · ' + d.found.length + ' bulundu' : '');
+    var e = $('dst'); if (e) e.textContent = d.msg;
+  }
+  function fin() {
+    d.run = false;
+    d.msg = d.found.length ? d.found.length + ' bilgisayar bulundu. Eklemek için "Ekle"ye dokunun.' :
+      'Bulunamadı. Bilgisayarda LHM açık ve Remote Web Server çalışıyor mu? Ağınız farklıysa IP kutusuna ilk üç kısmı (ör. 192.168.5) yazıp tekrar arayın.';
+    discRebuild();
+  }
+  function next() {
+    if (disc !== d || !d.run) return;
+    if (!q.length) { if (!act) fin(); return; }
+    var a = q.shift(); act++;
+    probe(a, function (name) {
+      act--; d.done++;
+      if (disc !== d) return;
+      if (name != null && !have[a]) { d.found.push({ a: a, n: name }); discRebuild(); }
+      if (d.run) { upd(); next(); }
+    });
+  }
+  upd(); buildSettings();
+  for (i = 0; i < 24; i++) next();
+}
+function stopDisc() { if (disc) { disc.run = false; disc.msg = 'Arama durduruldu.' + (disc.found.length ? ' ' + disc.found.length + ' bulundu.' : ''); } buildSettings(); }
+function removeSource(sid) {
+  cfg.sources = cfg.sources.filter(function (s) { return s.id !== sid; });
+  var mine = function (id) { return id === sid || id.indexOf(sid + '#') === 0; }, k;
+  delete cfg.off[sid];
+  ['sel', 'names', 'dn', 'inited'].forEach(function (f) { for (k in cfg[f]) if (own(cfg[f], k) && mine(k)) delete cfg[f][k]; });
+  ['ren', 'lbl', 'bg', 'keep'].forEach(function (f) { for (k in cfg[f]) if (own(cfg[f], k) && k.indexOf(sid + '|') === 0) delete cfg[f][k]; });
+  for (k in tot) if (own(tot, k) && k.indexOf(sid + '|') === 0) delete tot[k];
+  saveTot();
+  delete errs[sid];
+  for (k in live) if (own(live, k) && live[k].src === sid) delete live[k];
+  save(); status(); buildSettings();
+  if (!cfg.sources.length) { clearTimeout(timer); timer = null; }
+}
+
+$('sb').addEventListener('click', function (e) {
+  var t = e.target;
+  while (t && t !== this && !(t.getAttribute && t.getAttribute('data-act'))) t = t.parentNode;
+  if (!t || t === this) return;
+  var act = t.getAttribute('data-act');
+  if (act === 'view') { cfg.view = t.getAttribute('data-v'); save(); built = null; buildSettings(); }
+  else if (act === 'iv') { cfg.interval = +t.getAttribute('data-v'); save(); buildSettings(); schedule(); }
+  else if (act === 'exp') { var s = t.getAttribute('data-s'); expanded[s] = !expanded[s]; buildSettings(); }
+  else if (act === 'hw') { var hk = t.getAttribute('data-k'); hwOpen[hk] = !hwOpen[hk]; buildSettings(); }
+  else if (act === 'del') {
+    var sid = t.getAttribute('data-s');
+    if (delArm === sid) { delArm = null; removeSource(sid); } else { delArm = sid; buildSettings(); }
+  }
+  else if (act === 'totres') {
+    if (resArm) { Object.keys(tot).forEach(resetTot); saveTot(); }
+    resArm = !resArm; buildSettings();
+  }
+  else if (act === 'keeps') { keepOpen = !keepOpen; buildSettings(); }
+  else if (act === 'baks') { bakOpen = !bakOpen; bakArm = 0; buildSettings(); }
+  else if (act === 'bak') { var bt = +t.getAttribute('data-t'); bakArm = bakArm === bt ? 0 : bt; buildSettings(); }
+  else if (act === 'bakgo') {
+    var okb = restoreBak(+t.getAttribute('data-t'), !!t.getAttribute('data-tot'));
+    bakArm = 0; buildSettings(); tick();
+    tipFor(okb ? 'Yedek geri yüklendi' : 'Yedek geri yüklenemedi', 3000);
+  }
+  else if (act === 'add') addSource();
+  else if (act === 'ren') startRename(t);
+  else if (act === 'disc') { if (disc && disc.run) stopDisc(); else startDisc(); }
+  else if (act === 'dadd') {
+    var da = t.getAttribute('data-a');
+    if (disc) disc.found = disc.found.filter(function (f) { return f.a !== da; });
+    addAddr(da);
+  }
+  else if (act === 'set') {
+    var o = t.getAttribute('data-o'), v = t.getAttribute('data-v');
+    cfg[o] = typeof cfg[o] === 'number' ? +v : v;
+    save(); applyOpts(); buildSettings();
+  }
+});
+$('sb').addEventListener('change', function (e) {
+  var t = e.target, o = t.getAttribute('data-o'), vs = t.getAttribute('data-vis'), kp = t.getAttribute('data-keep');
+  if (kp) {
+    if (t.checked) cfg.keep[kp] = 1; else delete cfg.keep[kp];
+    save(); built = null; buildSettings();
+    return;
+  }
+  if (vs) {   // 3.5: bilgisayarı panelde göster / gizle
+    if (t.checked) delete cfg.off[vs]; else cfg.off[vs] = 1;
+    save(); built = null; status(); buildSettings();
+    return;
+  }
+  if (o) {   // seçenek kutuları ve saat seçimleri
+    cfg[o] = t.tagName === 'SELECT' ? +t.value : !!t.checked;
+    save(); applyOpts();
+    if (o === 'hideZero') buildSettings();
+    if (o === 'alarm' && cfg.alarm) { try { if (navigator.vibrate) navigator.vibrate(200); } catch (err) {} }   // deneme titreşimi
+    return;
+  }
+  if (t.type === 'checkbox') {
+    // Kullanıcının belirlediği sıra korunur: yeni seçilen sona eklenir, kaldırılan çıkarılır
+    var id = t.getAttribute('data-d'), k = t.getAttribute('data-k'), list = (cfg.sel[id] || []).slice(), at = list.indexOf(k);
+    if (t.checked && at < 0) list.push(k);
+    else if (!t.checked && at >= 0) list.splice(at, 1);
+    cfg.sel[id] = list;
+    cfg.inited[id] = 1;
+    var s = S[k]; if (s && t.checked) cfg.lbl[k] = { l: s.label, u: s.unit, kd: s.kind };
+    save(); built = null;
+    var hdr = t.parentNode.parentNode, prev = hdr.previousSibling;
+    while (prev && !(prev.className === 'hw')) prev = prev.previousSibling;
+    if (prev) { var c = 0, dev = live[id]; if (dev) dev.hws.forEach(function (hw) { if (hw.k === prev.getAttribute('data-k')) hw.sensors.forEach(function (x) { if (selected(id, x.k)) c++; }); }); var sm = prev.querySelector('small'); if (sm && dev) sm.textContent = (c ? c + ' seçili · ' : '') + sm.textContent.replace(/^\d+ seçili · /, ''); }
+  } else if (t.getAttribute('data-act') === 'name') {
+    var d = t.getAttribute('data-d'), v = t.value.trim();
+    if (v) cfg.names[d] = v; else delete cfg.names[d];
+    save(); built = null;
+  }
+});
+$('sb').addEventListener('keydown', function (e) {
+  if ((e.keyCode === 13) && e.target.id === 'addr') addSource();
+  else if (e.keyCode === 13 && e.target.tagName === 'INPUT') e.target.blur();
+});
+function startRename(btn) {
+  var row = btn.parentNode, k = btn.getAttribute('data-k'), s = S[k];
+  var inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'ri'; inp.value = cfg.ren[k] || (s ? s.label : '');
+  inp.placeholder = s ? s.label : '';
+  row.insertBefore(inp, row.firstChild);
+  row.querySelector('label').style.display = 'none'; btn.style.display = 'none';
+  inp.focus();
+  inp.addEventListener('blur', function () {
+    var v = inp.value.trim();
+    if (v && (!s || v !== s.label)) cfg.ren[k] = v; else delete cfg.ren[k];
+    save(); built = null; buildSettings();
+  });
+}
+
+/* ---------- başlat ---------- */
+applyHdr();
+applyShift();
+applyDim();
+sysUi();
+status();
+if (!cfg.sources.length) openSettings(); else { render(); tick(); autoHide(HIDE_FIRST); }
+})();
+</script>
+</body>
+</html>
